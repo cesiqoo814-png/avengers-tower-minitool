@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>复仇者大厦 · 今日上班</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div id="app" data-style="holo">
+  <canvas id="gl" aria-label="复仇者大厦 3D 场景"></canvas>
+  <div id="markers" aria-hidden="false"></div>
+
+  <section id="title" class="screen screen--title">
+    <div class="scrim scrim--top" aria-hidden="true"></div>
+    <div class="scrim scrim--bottom" aria-hidden="true"></div>
+    <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+    <header class="brand">
+      <p class="brand__tag"><span class="dot"></span>STAFF PORTAL · 员工通道</p>
+      <h1 class="brand__title"><span class="brand__name">复仇者大厦</span><span class="brand__sub">今日上班</span></h1>
+      <p class="brand__desc">你是大厦新入职的见习特工，AI 管家已经排好了今天的待办。走一圈，把活干完，拿工牌下班。</p>
+    </header>
+
+    <div class="title__foot">
+      <div class="holo">
+        <i class="holo__c holo__c--tl" aria-hidden="true"></i>
+        <i class="holo__c holo__c--br" aria-hidden="true"></i>
+        <div class="holo__scan" aria-hidden="true"></div>
+
+        <ul class="readout" aria-label="大厦状态">
+          <li><span class="readout__k">能源</span><span class="readout__v">100%</span></li>
+          <li><span class="readout__k">警报</span><span class="readout__v readout__v--warn">橙色</span></li>
+          <li><span class="readout__k">编制</span><span class="readout__v">见习特工</span></li>
+        </ul>
+
+        <label class="field">
+          <span class="field__label">工牌姓名<i class="field__hint">最多 8 字</i></span>
+          <span class="field__box">
+            <svg class="field__icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="9" cy="11" r="2.2" fill="currentColor"/><path d="M6 16.4c.7-1.7 1.9-2.4 3-2.4s2.3.7 3 2.4M14.6 10h3.6M14.6 13.4h3.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <input id="name" class="field__input" type="text" maxlength="8" placeholder="新同事" autocomplete="off">
+          </span>
+        </label>
+
+        <button id="start" class="btn btn--primary" type="button" disabled>正在准备场景…</button>
+        <p id="title-status" class="status" role="status">首次进入需要几秒加载 3D 场景。</p>
+      </div>
+
+      <div class="styles" role="group" aria-label="界面风格">
+        <span class="styles__label">界面风格</span>
+        <button class="styles__btn" type="button" data-style="holo">全息</button>
+        <button class="styles__btn" type="button" data-style="amber">琥珀</button>
+        <button class="styles__btn" type="button" data-style="card">极简</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="hud" hidden>
+    <div class="hud__top">
+      <button id="nav-btn" class="chip chip--btn" type="button" aria-label="打开导航">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M15.6 8.4 13.4 13.4 8.4 15.6 10.6 10.6Z" fill="currentColor"/></svg>
+        <span>导航</span>
+      </button>
+      <p id="floor-tag" class="chip">1F · 大堂</p>
+    </div>
+
+    <div id="todo" class="panel">
+      <p class="panel__title">今日待办<span id="todo-count" class="panel__count">0/4</span></p>
+      <ul id="todo-list" class="todo"></ul>
+      <button id="leave" class="btn btn--ghost" type="button">下班打卡</button>
+    </div>
+
+    <p id="hint" class="hint" hidden></p>
+    <button id="act" class="act" type="button" hidden></button>
+    <div id="stick" class="stick" aria-hidden="true"><div id="knob" class="knob"></div></div>
+    <p id="stats" class="stats" hidden></p>
+  </div>
+
+  <div id="map" class="sheet sheet--map" hidden>
+    <div class="sheet__head">
+      <p class="sheet__title">大厦导航</p>
+      <button id="map-close" class="icon-btn" type="button" aria-label="关闭导航">×</button>
+    </div>
+    <div id="floor-list" class="floors"></div>
+    <div id="minimap" class="minimap"></div>
+
+    <p class="panel__title">今日属性<span class="panel__count">六维</span></p>
+    <div id="stat-bars" class="statsbars"></div>
+
+    <p class="panel__title">日常<span id="daily-count" class="panel__count">0/0</span></p>
+    <ul id="daily-list" class="dailies"></ul>
+
+    <p class="panel__title">彩蛋<span id="egg-count" class="panel__count">0/8</span></p>
+    <ul id="egg-list" class="eggs"></ul>
+
+    <p class="panel__title">成就<span id="ach-count" class="panel__count">0/0</span></p>
+    <ul id="ach-list" class="ach"></ul>
+  </div>
+
+  <p id="toast" class="toast" role="status" hidden></p>
+
+  <div id="sheet" class="sheet" hidden>
+    <div id="sheet-body" class="sheet__body"></div>
+  </div>
+
+  <section id="result" class="screen screen--result" hidden>
+    <div class="result__card">
+      <canvas id="card" width="1080" height="1440" aria-label="今日工牌"></canvas>
+    </div>
+    <p id="share-text" class="share"></p>
+    <div class="result__actions">
+      <button id="save" class="btn btn--primary" type="button">保存工牌到相册</button>
+      <button id="post" class="btn" type="button">发笔记</button>
+      <button id="again" class="btn btn--ghost" type="button">再上一天班</button>
+    </div>
+    <p id="result-status" class="status" role="status"></p>
+  </section>
+
+  <section id="fallback" class="screen screen--fallback" hidden>
+    <header class="brand">
+      <p class="brand__tag"><span class="dot"></span>SYSTEM NOTICE</p>
+      <h1 class="brand__title"><span class="brand__name">无法运行 3D 场景</span></h1>
+      <p class="brand__desc" id="fallback-desc">你的浏览器不支持 WebGL，或者图形上下文丢失。可以先看看今天的工牌。</p>
+    </header>
+    <div class="title__foot">
+      <button id="fallback-card" class="btn btn--primary" type="button">查看今日工牌</button>
+    </div>
+  </section>
+
+  <div id="fade" class="fade" aria-hidden="true"></div>
+</div>
+<script src="./boot-guard.js"></script>
+<script src="./baked-lobby.js"></script>
+<script src="./baked-workshop.js"></script>
+<script src="./baked-lounge.js"></script>
+<script defer src="./app.js"></script>
+</body>
+</html>
