@@ -33,7 +33,9 @@ export function createGame() {
     });
   }
 
-  function clockIn(now) { if (state.tasks.clockin) return false; state.tasks.clockin = true; state.clockIn = now; return true; }
+  // 修复：choose('clockin') 会先把 tasks.clockin 置真，原来这里看到已完成就直接返回，
+  // 打卡时间永远记不上（工牌上显示 --:--）。改成以「有没有记过时间」为准。
+  function clockIn(now) { if (state.clockIn) return false; state.tasks.clockin = true; state.clockIn = now; return true; }
 
   function spotDone(id) { return !!state.picks[id]; }
   function spotCount(id) { return state.pickCount[id] || 0; }

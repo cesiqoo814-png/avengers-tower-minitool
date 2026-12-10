@@ -11,6 +11,8 @@ export const AREA = { id: 'lounge', name: '顶层 · 休息区' };
 // 本区域追加的材质（其余复用共享表）
 export const MATS = {
   ...BASE_MATS,
+  // 地板单独一个材质：拼条木地板贴图（原来和家具共用 wood，整片地面只有一层噪点，看不出是木地板）
+  woodFloor:  { albedo: [0.27, 0.155, 0.085], rough: 0.36, metal: 0.0, tex: 'planks', rep: 0.6, spec: 1.2 },
   rugWool:    { albedo: [0.21, 0.115, 0.105], rough: 1.0, metal: 0.0, tex: 'fabric', rep: 2.4 },
   leatherTan: { albedo: [0.35, 0.215, 0.115], rough: 0.55, metal: 0.0, tex: 'fabric', rep: 3 }
 };
@@ -21,8 +23,8 @@ export const ENV = makeEnv({ ambient: 0.06 });
 export const ROOM = { x0: -12, x1: 12, z0: -9, z1: 9, h: 4.6 };
 export const BOUNDS = { x0: -11.30, x1: 11.30, z0: -8.40, z1: 8.30 };
 export const PLAYER_START = { x: 9.7, z: 4.6, yaw: 2.30 };
-// 地面网格必须是 'wood' 部件里最先加入的 41x31 顶点，烘焙调试图才对得上
-export const DEBUG_FLOOR = { part: 'wood', w: 41, h: 31 };
+// 地面网格必须是 'woodFloor' 部件里最先加入的 41x31 顶点，烘焙调试图才对得上
+export const DEBUG_FLOOR = { part: 'woodFloor', w: 41, h: 31 };
 
 // ---------------- 关键坐标 ----------------
 const BAR = { x0: -11.65, x1: -4.55, zF: -8.26, zB: -8.72, top: 1.11 };
@@ -213,8 +215,8 @@ export function build() {
   const R = ROOM, W = R.x1 - R.x0, D = R.z1 - R.z0, H = R.h;
 
   // ---------------- 地面 ----------------
-  // 必须是 'wood' 部件的第一个几何（DEBUG_FLOOR 依赖它）
-  k.grid('wood', [R.x0, 0, R.z1], [W, 0, 0], [0, 0, -D], 40, 30);
+  // 必须是 'woodFloor' 部件的第一个几何（DEBUG_FLOOR 依赖它）
+  k.grid('woodFloor', [R.x0, 0, R.z1], [W, 0, 0], [0, 0, -D], 40, 30);
   // 四周石材镶边
   flatUp(k, 'inlay', R.x0, R.z0, R.x0 + 0.34, R.z1, 0.006, 0.6);
   flatUp(k, 'inlay', R.x1 - 0.34, R.z0, R.x1, R.z1, 0.006, 0.6);
@@ -618,6 +620,151 @@ export function build() {
   bezX([-11.92, 1.66, -2.60], 0.62, 0.92);
   rb(k, 'panelDark', [-7.85, TABLE.top + 0.026, 5.55], [0.145, 0.012, 0.105], 0.3, { bevel: 0.006 });
 
+  // ================================================================
+  // 成员们留在休息区的东西：全是原创的日常物件，靠光标标签和管家的一句话点出是谁的
+  // （不做任何角色形象、制服、徽记）。只复用本层已有的材质，不增加 draw call。
+  // ================================================================
+  // 训练角：吊着的沙袋裂了一道口子，沙漏了一小堆；地垫上横着一对短棍
+  const BAG = { x: 3.40, z: 5.40 };
+  k.extrude('plasticBlue', [[BAG.x - 1.30, BAG.z - 0.95], [BAG.x + 1.30, BAG.z - 0.95], [BAG.x + 1.30, BAG.z + 0.95], [BAG.x - 1.30, BAG.z + 0.95]], 0.012, 0.045, { smooth: 0.6 });
+  k.lathe('leatherTan', [BAG.x, 0, BAG.z], [[0.001, 0.98], [0.165, 1.00], [0.19, 1.10], [0.19, 2.00], [0.16, 2.12], [0.05, 2.16], [0.001, 2.16]], 12);
+  k.lathe('leather', [BAG.x, 0, BAG.z], [[0.193, 1.86], [0.193, 1.94]], 12);
+  k.tube('metalDark', [[BAG.x, 2.15, BAG.z], [BAG.x, 4.50, BAG.z]], 0.012, 5);
+  rb(k, 'metalDark', [BAG.x, 4.55, BAG.z], [0.13, 0.03, 0.13], 0, { bevel: 0.010 });
+  rb(k, 'plasticBlack', [BAG.x + 0.186, 1.42, BAG.z + 0.03], [0.010, 0.17, 0.022], 0, { bevel: 0.006 });
+  k.sphere('fabricLight', [BAG.x + 0.30, 0.050, BAG.z + 0.08], 0.24, 9, 5, { sy: 0.30 });
+  k.tube('fabricLight', [[BAG.x + 0.19, 1.26, BAG.z + 0.03], [BAG.x + 0.24, 0.60, BAG.z + 0.05], [BAG.x + 0.28, 0.12, BAG.z + 0.07]], 0.010, 4);
+  k.tube('woodDark', [[BAG.x - 0.95, 0.062, BAG.z - 0.25], [BAG.x - 0.38, 0.062, BAG.z - 0.55]], 0.016, 6, { caps: true });
+  k.tube('woodDark', [[BAG.x - 0.92, 0.094, BAG.z - 0.60], [BAG.x - 0.42, 0.094, BAG.z - 0.22]], 0.016, 6, { caps: true });
+  rb(k, 'fabricLight', [BAG.x - 0.85, 0.075, BAG.z + 0.55], [0.20, 0.03, 0.13], 0.2, { bevel: 0.02 });
+
+  // 老式留声机：西墙边的矮柜上，喇叭朝上，旁边靠着几张唱片封套
+  const GR = { x: -11.55, z: -4.40 };
+  rb(k, 'woodDark', [GR.x, 0.40, GR.z], [0.30, 0.40, 0.56], 0, { bevel: 0.020 });
+  rb(k, 'wood', [GR.x + 0.02, 0.84, GR.z - 0.16], [0.21, 0.04, 0.21], 0, { bevel: 0.012 });
+  k.lathe('plasticBlack', [GR.x + 0.02, 0, GR.z - 0.16], [[0.001, 0.895], [0.155, 0.895], [0.155, 0.884]], 16);
+  k.lathe('plasticRed', [GR.x + 0.02, 0, GR.z - 0.16], [[0.001, 0.897], [0.045, 0.897]], 10);
+  k.lathe('gold', [GR.x - 0.10, 0, GR.z - 0.28], [[0.012, 0.88], [0.020, 1.10], [0.050, 1.26], [0.120, 1.38], [0.210, 1.44], [0.200, 1.44], [0.112, 1.37], [0.043, 1.25], [0.012, 1.10]], 12);
+  k.tube('chrome', [[GR.x + 0.16, 0.90, GR.z - 0.01], [GR.x + 0.14, 0.93, GR.z - 0.06], [GR.x + 0.07, 0.915, GR.z - 0.14]], 0.006, 4);
+  rb(k, 'plasticRed', [GR.x - 0.22, 0.97, GR.z + 0.26], [0.010, 0.16, 0.16], 0.10, { bevel: 0.004 });
+  rb(k, 'plasticBlue', [GR.x - 0.19, 0.97, GR.z + 0.30], [0.010, 0.16, 0.16], 0.16, { bevel: 0.004 });
+  rb(k, 'fabricLight', [GR.x - 0.15, 0.97, GR.z + 0.35], [0.010, 0.16, 0.16], 0.24, { bevel: 0.004 });
+
+  // 飞镖盘和弓：东墙。三镖挤在靶心；旁边墙钩上挂一把普通的反曲弓，地上立着箭筒
+  const DB = { x: 11.955, y: 1.72, z: -4.20 };
+  ringYZ(k, 'woodDark', DB.x - 0.010, DB.y, DB.z, 0.001, 0.27, 20, 1, -1);
+  ringYZ(k, 'plasticBlack', DB.x - 0.016, DB.y, DB.z, 0.001, 0.235, 20, 1, -1);
+  ringYZ(k, 'plasticWhite', DB.x - 0.020, DB.y, DB.z, 0.125, 0.165, 20, 1, -1);
+  ringYZ(k, 'plasticWhite', DB.x - 0.020, DB.y, DB.z, 0.045, 0.060, 14, 1, -1);
+  ringYZ(k, 'plasticRed', DB.x - 0.022, DB.y, DB.z, 0.001, 0.034, 10, 1, -1);
+  for (const [dy, dz] of [[0.012, 0.004], [-0.010, 0.012], [-0.004, -0.014]]) {
+    k.tube('chrome', [[DB.x - 0.02, DB.y + dy, DB.z + dz], [DB.x - 0.15, DB.y + dy + 0.012, DB.z + dz]], 0.005, 4);
+    rb(k, 'plasticRed', [DB.x - 0.165, DB.y + dy + 0.014, DB.z + dz], [0.022, 0.016, 0.002], 0, { bevel: 0 });
+  }
+  const bowPts = [];
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10 * 2 - 1;
+    bowPts.push([11.90 - 0.02, 1.60 + 0.66 * t, -2.98 - 0.17 * (1 - t * t) + 0.05 * t * t * t * t]);
+  }
+  k.tube('woodDark', bowPts, 0.015, 5, { caps: true });
+  k.tube('plasticWhite', [bowPts[0], bowPts[10]], 0.003, 3);
+  k.tube('leather', [[11.88, 1.52, -3.142], [11.88, 1.68, -3.142]], 0.019, 5);
+  for (const hy of [1.22, 1.98]) k.tube('chrome', [[11.96, hy, -3.06], [11.86, hy, -3.06], [11.86, hy + 0.03, -3.06]], 0.008, 4);
+  k.lathe('leather', [11.72, 0, -2.42], [[0.001, 0.02], [0.060, 0.02], [0.072, 0.58], [0.062, 0.60], [0.052, 0.06]], 9);
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.26, ax = 11.72 + Math.cos(a) * 0.030, az = -2.42 + Math.sin(a) * 0.030;
+    k.tube('woodDark', [[ax, 0.10, az], [ax + Math.cos(a) * 0.012, 0.86, az + Math.sin(a) * 0.012]], 0.004, 3);
+    rb(k, 'plasticRed', [ax + Math.cos(a) * 0.012, 0.82, az + Math.sin(a) * 0.012], [0.014, 0.035, 0.002], a, { bevel: 0 });
+  }
+
+  // 地板上的坑：一个没修的人形凹痕，四角立着锥桶拉了警戒带
+  const DENT = { x: -7.00, z: -4.80 };
+  const dentPart = (dx, dz, hx, hz, yaw) => rb(k, 'panelDark', [DENT.x + dx, 0.011, DENT.z + dz], [hx, 0.005, hz], yaw, { bevel: 0.004 });
+  dentPart(0, 0, 0.26, 0.40, 0.25);
+  dentPart(-0.14, -0.52, 0.13, 0.13, 0.25);
+  dentPart(0.42, -0.26, 0.30, 0.075, -0.55);
+  dentPart(-0.44, -0.02, 0.30, 0.075, 0.95);
+  dentPart(0.30, 0.66, 0.085, 0.34, -0.18);
+  dentPart(-0.02, 0.74, 0.085, 0.34, 0.40);
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4, rr = 0.55 + (i % 4) * 0.13;
+    k.box('woodDark', [DENT.x + Math.cos(a) * rr, 0.020 + (i % 3) * 0.006, DENT.z + Math.sin(a) * rr * 1.25], [0.045 + (i % 3) * 0.02, 0.014, 0.03 + (i % 2) * 0.02]);
+  }
+  for (let i = 0; i < 10; i++) {
+    const a = i * 0.63 + 0.2, r0 = 0.42 + (i % 3) * 0.10, r1 = r0 + 0.30 + (i % 4) * 0.09, bend = (i % 2 ? 0.25 : -0.2);
+    k.tube('panelDark', [
+      [DENT.x + Math.cos(a) * r0, 0.012, DENT.z + 0.1 + Math.sin(a) * r0 * 1.3],
+      [DENT.x + Math.cos(a + bend * 0.5) * (r0 + r1) / 2, 0.012, DENT.z + 0.1 + Math.sin(a + bend * 0.5) * (r0 + r1) / 2 * 1.3],
+      [DENT.x + Math.cos(a + bend) * r1, 0.012, DENT.z + 0.1 + Math.sin(a + bend) * r1 * 1.3]
+    ], [0.012, 0.008, 0.003], 3);
+  }
+  const cones = [[-0.95, -1.05], [0.95, -1.05], [0.95, 1.25], [-0.95, 1.25]];
+  for (const [cx, cz] of cones) {
+    k.lathe('plasticRed', [DENT.x + cx, 0, DENT.z + cz], [[0.150, 0.0], [0.150, 0.022], [0.060, 0.045], [0.020, 0.50], [0.001, 0.50]], 8);
+    k.lathe('plasticWhite', [DENT.x + cx, 0, DENT.z + cz], [[0.050, 0.22], [0.038, 0.32]], 8);
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = cones[i], b = cones[(i + 1) % 4];
+    k.tube('plasticWhite', [[DENT.x + a[0], 0.44, DENT.z + a[1]], [DENT.x + (a[0] + b[0]) / 2, 0.37, DENT.z + (a[1] + b[1]) / 2], [DENT.x + b[0], 0.44, DENT.z + b[1]]], 0.007, 3);
+  }
+
+  // 厨房台面上的外卖纸袋和一卷锡纸包着的东西
+  rb(k, 'fabricLight', [5.00, 1.075, -8.52], [0.10, 0.14, 0.07], 0.15, { bevel: 0.012 });
+  rb(k, 'fabricLight', [5.00, 1.225, -8.52], [0.10, 0.012, 0.028], 0.15, { bevel: 0.004 });
+  rb(k, 'plasticWhite', [5.02, 1.10, -8.447], [0.035, 0.05, 0.002], 0.15, { bevel: 0 });
+  k.tube('metal', [[5.20, 0.962, -8.44], [5.42, 0.962, -8.50]], 0.028, 6, { caps: true });
+
+  // 冥想角：南窗边的垫子、蒲团、茶盘，眼镜摘下来放在茶盘上
+  const YG = { x: 6.20, z: 7.30 };
+  k.extrude('fabric', [[YG.x - 0.92, YG.z - 0.33], [YG.x + 0.92, YG.z - 0.33], [YG.x + 0.92, YG.z + 0.33], [YG.x - 0.92, YG.z + 0.33]], 0.012, 0.022, { smooth: 0.6 });
+  k.sphere('fabricLight', [YG.x - 0.35, 0.085, YG.z], 0.24, 10, 5, { sy: 0.36 });
+  rb(k, 'woodDark', [YG.x + 1.28, 0.030, YG.z + 0.02], [0.22, 0.014, 0.15], 0.1, { bevel: 0.008 });
+  k.lathe('ceramic', [YG.x + 1.22, 0, YG.z - 0.01], [[0.001, 0.046], [0.050, 0.046], [0.068, 0.085], [0.060, 0.130], [0.030, 0.145], [0.012, 0.160], [0.001, 0.160]], 9);
+  k.tube('ceramic', [[YG.x + 1.28, 0.10, YG.z - 0.01], [YG.x + 1.33, 0.125, YG.z - 0.01]], 0.008, 4);
+  k.lathe('ceramic', [YG.x + 1.38, 0, YG.z + 0.07], [[0.001, 0.047], [0.022, 0.047], [0.028, 0.080], [0.024, 0.080], [0.020, 0.052]], 7);
+  k.torus('chrome', [YG.x + 1.13, 0.050, YG.z + 0.10], 0.020, 0.003, 8, 3);
+  k.torus('chrome', [YG.x + 1.18, 0.050, YG.z + 0.10], 0.020, 0.003, 8, 3);
+  k.tube('chrome', [[YG.x + 1.11, 0.050, YG.z + 0.10], [YG.x + 1.07, 0.050, YG.z + 0.03]], 0.0025, 3);
+
+  // 吧台上一只大得离谱的酒杯
+  const MUGX = -7.35, MUGZ = -8.50;
+  k.lathe('metal', [MUGX, 0, MUGZ], [[0.001, 1.113], [0.085, 1.113], [0.092, 1.14], [0.084, 1.40], [0.092, 1.42], [0.078, 1.42], [0.074, 1.15], [0.001, 1.145]], 12);
+  k.lathe('gold', [MUGX, 0, MUGZ], [[0.094, 1.17], [0.094, 1.19]], 12);
+  k.lathe('gold', [MUGX, 0, MUGZ], [[0.088, 1.35], [0.088, 1.37]], 12);
+  k.torus('metal', [MUGX + 0.125, 1.27, MUGZ], 0.070, 0.013, 10, 4, { axis: 'z' });
+
+  // 书架侧面挂着一双旧舞鞋
+  const SHOE = { x: SHELF.x + 0.02, z: SHELF.z1 + 0.07 };
+  k.tube('chrome', [[SHOE.x, 1.62, SHOE.z - 0.07], [SHOE.x, 1.62, SHOE.z + 0.015], [SHOE.x, 1.65, SHOE.z + 0.015]], 0.006, 4);
+  k.sphere('fabricLight', [SHOE.x - 0.05, 1.16, SHOE.z + 0.02], 0.046, 7, 5, { sy: 2.3 });
+  k.sphere('fabricLight', [SHOE.x + 0.06, 1.09, SHOE.z + 0.03], 0.046, 7, 5, { sy: 2.3 });
+  k.tube('fabricLight', [[SHOE.x, 1.62, SHOE.z + 0.01], [SHOE.x - 0.04, 1.40, SHOE.z + 0.02], [SHOE.x - 0.05, 1.26, SHOE.z + 0.02]], 0.004, 3);
+  k.tube('fabricLight', [[SHOE.x, 1.62, SHOE.z + 0.01], [SHOE.x + 0.05, 1.38, SHOE.z + 0.03], [SHOE.x + 0.06, 1.19, SHOE.z + 0.03]], 0.004, 3);
+
+  // 窗外的停机坪：平台 + 降落圈 + 一段带拱环的通道，停着一架原创造型的双旋翼小飞行器
+  const PADZ = 14.6;
+  k.grid('inlay', [-6.5, -0.05, 19.6], [13, 0, 0], [0, 0, -10.4], 6, 5);
+  rb(k, 'metalDark', [0, -0.16, 19.62], [6.5, 0.12, 0.08], 0, { bevel: 0.02 });
+  for (const sx of [-1, 1]) rb(k, 'metalDark', [sx * 6.5, -0.16, 14.4], [0.08, 0.12, 5.2], 0, { bevel: 0.02 });
+  k.ring('eCyan', 0, -0.035, PADZ + 0.6, 3.05, 3.20, 0, TAU, 40, 1);
+  k.ring('eCyan', 0, -0.035, PADZ + 0.6, 1.10, 1.18, 0, TAU, 24, 1);
+  for (const az of [10.1, 11.2, 12.3]) {
+    k.torus('metalDark', [0, 0, az], 1.30, 0.07, 14, 5, { axis: 'z', a0: 0, a1: Math.PI });
+    k.torus('eCyan', [0, 0, az + 0.075], 1.21, 0.018, 14, 3, { axis: 'z', a0: 0, a1: Math.PI });
+  }
+  rb(k, 'metalDark', [0, 0.95, PADZ + 0.9], [0.85, 0.52, 2.05], 0, { bevel: 0.30 });
+  rb(k, 'metalDark', [0, 0.82, PADZ + 3.15], [0.55, 0.34, 0.45], 0, { bevel: 0.22 });
+  rb(k, 'glass', [0, 1.42, PADZ + 2.15], [0.52, 0.20, 0.62], 0, { bevel: 0.14 });
+  for (const sx of [-1, 1]) {
+    rb(k, 'metalDark', [sx * 1.70, 1.12, PADZ + 0.7], [0.90, 0.07, 0.62], 0, { bevel: 0.04 });
+    k.torus('metal', [sx * 2.85, 1.12, PADZ + 0.7], 0.72, 0.09, 16, 5);
+    k.ring('eCyan', sx * 2.85, 1.10, PADZ + 0.7, 0.10, 0.60, 0, TAU, 14, 1, { up: false });
+    rb(k, 'metalDark', [sx * 0.60, 1.72, PADZ - 0.85], [0.045, 0.42, 0.42], 0, { bevel: 0.02 });
+    k.tube('metal', [[sx * 0.55, 0.45, PADZ - 0.3], [sx * 0.80, 0.0, PADZ - 0.3]], 0.035, 5);
+    k.tube('metal', [[sx * 0.55, 0.45, PADZ + 2.0], [sx * 0.80, 0.0, PADZ + 2.0]], 0.035, 5);
+    k.tube('metal', [[sx * 0.80, 0.02, PADZ - 0.7], [sx * 0.80, 0.02, PADZ + 2.4]], 0.035, 5, { caps: true });
+  }
+
   // ---------------- 灯光 ----------------
   const pointLights = [
     { pos: [-10.4, 3.24, -8.10], color: [1.00, 0.82, 0.55], power: 12, r: 0.16 },
@@ -671,6 +818,7 @@ export function build() {
     { x: 11.70, z: 4.10, r: 0.18 }
   ];
   for (const x of [-10.9, -9.5, -8.1, -6.7]) circles.push({ x: x, z: -7.70, r: 0.21 });
+  circles.push({ x: BAG.x, z: BAG.z, r: 0.40 }, { x: DENT.x, z: DENT.z + 0.1, r: 1.25 }, { x: 11.72, z: -2.42, r: 0.12 });
 
   const boxes = [
     [BAR.x0 - 0.05, BAR.x1 + 0.05, BAR.zB - 0.05, BAR.zF + 0.05],
@@ -681,7 +829,8 @@ export function build() {
     [TABLE.x - TABLE.w / 2 - 0.02, TABLE.x + TABLE.w / 2 + 0.14, TABLE.z - TABLE.d / 2 - 0.02, TABLE.z + TABLE.d / 2 + 0.02],
     [SHELF.x - 0.24, SHELF.x + 0.22, SHELF.z0 - 0.05, SHELF.z1 + 0.05],
     [DESK.x - DESK.w / 2 - 0.05, DESK.x + DESK.w / 2, DESK.z - DESK.d / 2 - 0.05, DESK.z + DESK.d / 2 + 0.05],
-    [11.62, 11.90, 4.30, 7.10]
+    [11.62, 11.90, 4.30, 7.10],
+    [GR.x - 0.35, GR.x + 0.35, GR.z - 0.62, GR.z + 0.62]
   ];
 
   // ---------------- 交互点 / 彩蛋 / 全息 ----------------
@@ -696,7 +845,16 @@ export function build() {
     { id: 'shield', pos: [SHX2, 0.48, TABLE.z], label: '圆盾', stand: [SHX2 + 1.30, TABLE.z] },
     { id: 'fridge', pos: [FCX - 0.06, 1.42, FRIDGE.zF + 0.02], label: '冰箱贴', stand: [FCX - 0.06, FRIDGE.zF + 1.20] },
     { id: 'pager', pos: [-4.15, 0.99, -8.58], label: '传呼机', stand: [-4.15, -7.42] },
-    { id: 'tesseract', pos: [SHELF.x, 1.12, SHZ0 + 0.55], label: '宇宙魔方', stand: [SHELF.x + 1.22, SHZ0 + 0.55] }
+    { id: 'tesseract', pos: [SHELF.x, 1.12, SHZ0 + 0.55], label: '宇宙魔方', stand: [SHELF.x + 1.22, SHZ0 + 0.55] },
+    { id: 'bag', pos: [BAG.x, 1.50, BAG.z], label: '漏沙的沙袋', stand: [BAG.x - 0.2, BAG.z - 1.75] },
+    { id: 'gramophone', pos: [GR.x, 1.20, GR.z - 0.2], label: '老式留声机', stand: [GR.x + 1.35, GR.z - 0.2] },
+    { id: 'darts', pos: [11.85, 1.72, -3.70], label: '飞镖盘和弓', stand: [10.45, -3.70] },
+    { id: 'dent', pos: [DENT.x, 0.35, DENT.z], label: '地板上的坑', stand: [DENT.x, DENT.z + 1.95] },
+    { id: 'takeout', pos: [5.05, 1.12, -8.50], label: '外卖纸袋', stand: [4.75, KIT.zF + 1.20] },
+    { id: 'yoga', pos: [YG.x + 0.4, 0.30, YG.z], label: '冥想角', stand: [YG.x + 0.2, YG.z - 1.25] },
+    { id: 'mug', pos: [MUGX, 1.30, MUGZ], label: '大号酒杯', stand: [MUGX - 0.05, BAR.zF + 1.30] },
+    { id: 'shoes', pos: [SHOE.x, 1.20, SHOE.z], label: '一双旧舞鞋', stand: [SHOE.x + 1.25, SHOE.z + 0.45] },
+    { id: 'pad', pos: [0, 1.25, 8.95], label: '窗外的停机坪', stand: [0.6, 7.55] }
   ];
   const holos = [{ id: 'colleagueC', pos: [-2.60, 0, -3.20], h: 1.75, kind: 'agent' }];
 

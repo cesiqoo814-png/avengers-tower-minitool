@@ -1,6 +1,8 @@
 // 结果卡：用 Canvas 2D 画一张 3:4 的实体工牌（适合小红书首图比例）。
 // 设计语言：挂绳孔 + 全息防伪条 + 头像 + 权限等级 + 英雄归属 + 六维雷达 + 行为记录 + 成就 + 条码。
 // 抬头使用官方 A 字标矢量（shared/logo.js）；英雄徽记是几何图形，不使用各英雄的官方徽记。
+// 证件照：十张原创的插画员工头像（src/avatars.jpg，5×2 图集，每格 340×408），按今日归属的类型取一张。
+// 头像画的是「这一类同事」，不是电影里的角色本人。
 import { IP } from './config.js';
 import { drawLogo } from '../shared/logo.js';
 import { hhmm, dateKey, hashString } from './game.js';
@@ -8,6 +10,20 @@ import { hhmm, dateKey, hashString } from './game.js';
 const FONT = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
 const MONO = '"SF Mono", ui-monospace, Menlo, "Helvetica Neue", Arial, sans-serif';
 const W = 1080, H = 1440, M = 64;
+// 图集里的顺序（和 config.js 的 HEROES 一致）
+const AVATAR_ORDER = ['iron', 'cap', 'thor', 'hulk', 'widow', 'hawkeye', 'spidey', 'strange', 'panther', 'wanda'];
+const AV_W = 340, AV_H = 408, AV_COLS = 5;
+
+// 头像图集：build 时转成 data URI 放在 window.__AVATARS（avatars.js）。用 data URI 是为了画进工牌后画布不被污染，还能导出保存。
+let sheet = null, sheetOk = false;
+export function loadAvatars(done) {
+  const src = typeof window !== 'undefined' ? window.__AVATARS : null;
+  if (!src || sheet) { if (done) done(sheetOk); return; }
+  sheet = new Image();
+  sheet.onload = function () { sheetOk = true; if (done) done(true); };
+  sheet.onerror = function () { sheetOk = false; if (done) done(false); };
+  sheet.src = src;
+}
 
 function rr(g, x, y, w, h, r) {
   g.beginPath();
@@ -99,7 +115,7 @@ function chip(g, x, y, text, color, filled) {
   return w;
 }
 
-export function drawCard(canvas, r, photo) {
+export function drawCard(canvas, r) {
   canvas.width = W; canvas.height = H;
   const g = canvas.getContext('2d');
   const hero = r.hero;
@@ -150,10 +166,13 @@ export function drawCard(canvas, r, photo) {
   const PX = M, PY = 224, PW = 340, PH = 408;
   g.save();
   rr(g, PX, PY, PW, PH, 22); g.clip();
-  if (photo) {
-    const sw = photo.width, sh = photo.height, side = Math.min(sw, sh);
-    g.drawImage(photo, (sw - side) / 2, (sh - side) / 2, side, side, PX, PY, PW, PH);
-    g.fillStyle = 'rgba(4,10,16,0.28)'; g.fillRect(PX, PY, PW, PH);
+  const av = hero ? AVATAR_ORDER.indexOf(hero.id) : -1;
+  if (sheetOk && av >= 0) {
+    g.drawImage(sheet, (av % AV_COLS) * AV_W, Math.floor(av / AV_COLS) * AV_H, AV_W, AV_H, PX, PY, PW, PH);
+    // 底部压一点暗角，角标和描边更清楚
+    const sh = g.createLinearGradient(0, PY + PH - 120, 0, PY + PH);
+    sh.addColorStop(0, 'rgba(4,10,16,0)'); sh.addColorStop(1, 'rgba(4,10,16,0.5)');
+    g.fillStyle = sh; g.fillRect(PX, PY + PH - 120, PW, 120);
   } else {
     const pg = g.createLinearGradient(PX, PY, PX + PW, PY + PH);
     pg.addColorStop(0, '#1d3550'); pg.addColorStop(1, '#0a141f');

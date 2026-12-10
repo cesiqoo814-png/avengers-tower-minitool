@@ -1,0 +1,23 @@
+[
+ {
+  "label": "前台 · 刷工牌打卡",
+  "kind": "task",
+  "far": false,
+  "x": 42,
+  "y": 427
+ },
+ {
+  "label": "全息简报台",
+  "kind": "task",
+  "far": false,
+  "x": 195,
+  "y": 442
+ },
+ {
+  "label": "A 字标志",
+  "kind": "egg",
+  "far": true,
+  "x": 195,
+  "y": 316
+ }
+]

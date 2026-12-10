@@ -5,13 +5,71 @@ import { bakedMaterial, emissiveMaterial, glassMaterial, holoMaterial, dynamicMa
 import { screenQuad } from '../shared/screens.js';
 import { LOGO_W, LOGO_H } from '../shared/logo.js';
 import { logoMaterial } from './gfx.js';
+import { GLOW_LAYER, occluderMaterial } from './post.js';
+
+// 把若干「只有位置 + 索引」的部件合并成一个遮挡体网格（辉光图层专用，1 次 draw call）
+// minArea：面积小于它的三角形直接丢掉（倒角条、螺丝之类）。辉光 RT 只有 1/4 分辨率，
+// 这些碎面挡不挡光根本看不出来，却占了遮挡体将近一半的三角形。
+function occluderFrom(parts, dx, dy, dz, minArea) {
+  let nv = 0, ni = 0;
+  for (const p of parts) { nv += p.pos.length / 3; ni += p.idx.length; }
+  if (!nv) return null;
+  const pos = new Float32Array(nv * 3);
+  const tmp = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+  const min2 = 4 * (minArea || 0) * (minArea || 0);
+  let vo = 0, io = 0;
+  for (const p of parts) {
+    const n = p.pos.length / 3, P = p.pos;
+    for (let i = 0; i < n; i++) { pos[(vo + i) * 3] = P[i * 3] - dx; pos[(vo + i) * 3 + 1] = P[i * 3 + 1] - dy; pos[(vo + i) * 3 + 2] = P[i * 3 + 2] - dz; }
+    for (let i = 0; i < p.idx.length; i += 3) {
+      const a = p.idx[i], b = p.idx[i + 1], c = p.idx[i + 2];
+      if (min2 > 0) {
+        const ux = P[b * 3] - P[a * 3], uy = P[b * 3 + 1] - P[a * 3 + 1], uz = P[b * 3 + 2] - P[a * 3 + 2];
+        const vx = P[c * 3] - P[a * 3], vy = P[c * 3 + 1] - P[a * 3 + 1], vz = P[c * 3 + 2] - P[a * 3 + 2];
+        const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+        if (cx * cx + cy * cy + cz * cz < min2) continue;
+      }
+      tmp[io] = a + vo; tmp[io + 1] = b + vo; tmp[io + 2] = c + vo; io += 3;
+    }
+    vo += n;
+  }
+  const idx = tmp.slice(0, io);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  const m = new THREE.Mesh(g, occluderMaterial());
+  m.layers.set(GLOW_LAYER);
+  m.name = 'occluder';
+  return m;
+}
 
 function decodeBaked(key) {
   const src = window[key];
   if (!src || !src.data) return null;
   const bin = atob(src.data), arr = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-  return { arr: arr, counts: src.counts, scale: src.scale };
+  return { arr: arr, counts: src.counts, scale: src.scale, lm: src.lm || null };
+}
+
+// 地面光照贴图：PNG（data URI）异步解码，解完才打开开关；解码失败就继续用顶点烘焙，不影响运行
+function lightmapUniforms(lm, onReady) {
+  const u = { uLM: { value: null }, uLMRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uLMInfo: { value: new THREE.Vector3(0, 1, 0) } };
+  if (!lm || !lm.src || typeof Image === 'undefined') return u;
+  const img = new Image();
+  const tex = new THREE.Texture(img);
+  tex.colorSpace = THREE.NoColorSpace; tex.flipY = false;
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
+  u.uLM.value = tex;
+  u.uLMRect.value.set(lm.rect[0], lm.rect[1], 1 / (lm.rect[2] - lm.rect[0]), 1 / (lm.rect[3] - lm.rect[1]));
+  img.onload = function () {
+    tex.needsUpdate = true;
+    u.uLMInfo.value.set(1, lm.scale, lm.y);
+    if (onReady) onReady();
+  };
+  img.onerror = function () { /* 保持关闭 */ };
+  img.src = lm.src;
+  return u;
 }
 
 function panelTexture(title, lines) {
@@ -211,13 +269,29 @@ function buildScreens(list) {
   const cv = document.createElement('canvas'); cv.width = AW; cv.height = AH;
   const g = cv.getContext('2d');
   g.fillStyle = '#000'; g.fillRect(0, 0, AW, AH);
+  // 每块屏幕在图集里占多大：按宽高比分配。屏幕多到排不下时整体缩一档再排，保证一块都不丢
+  const cell = (s, base) => {
+    const cw = Math.max(96, Math.min(512, Math.round(base * Math.min(2.4, Math.max(0.4, s.w / s.h)))));
+    return [cw, Math.max(64, Math.round(cw * s.h / s.w))];
+  };
+  const fits = (base) => {
+    let x = PAD, y = PAD, rh = 0;
+    for (const s of list) {
+      const c = cell(s, base);
+      if (x + c[0] + PAD > AW) { x = PAD; y += rh + PAD; rh = 0; }
+      if (y + c[1] + PAD > AH) return false;
+      x += c[0] + PAD; rh = Math.max(rh, c[1]);
+    }
+    return true;
+  };
+  let BASE = 220;
+  while (BASE > 140 && !fits(BASE)) BASE -= 10;
   let cx = PAD, cyy = PAD, rowH = 0;
   const pos = [], uv = [], seed = [], idx = [];
   let n = 0;
   for (let i = 0; i < list.length; i++) {
     const s = list[i];
-    const cw = Math.max(96, Math.min(512, Math.round(220 * Math.min(2.4, Math.max(0.4, s.w / s.h)))));
-    const ch = Math.max(64, Math.round(cw * s.h / s.w));
+    const cc = cell(s, BASE), cw = cc[0], ch = cc[1];
     if (cx + cw + PAD > AW) { cx = PAD; cyy += rowH + PAD; rowH = 0; }
     if (cyy + ch + PAD > AH) continue;   // 图集满了，这块屏幕不画
     drawScreen(g, cx, cyy, cw, ch, s);
@@ -257,13 +331,15 @@ function geometryFrom(part, dx, dy, dz) {
   return g;
 }
 
-export function createArea(mod) {
+export function createArea(mod, onLightmap) {
   const id = mod.AREA.id;
   const scene = mod.build();
   const kit = scene.kit, MATS = mod.MATS;
   const baked = decodeBaked('__BAKED_' + id.toUpperCase());
+  const lmU = lightmapUniforms(baked && baked.lm, onLightmap);
   const group = new THREE.Group();
   const meshes = {};
+  const occ = [];
   let offset = 0, ok = !!baked;
   for (const key of kit.order) {
     const part = kit.parts[key], def = MATS[key], n = part.pos.length / 3;
@@ -279,17 +355,22 @@ export function createArea(mod) {
     let mat;
     if (def.glass) mat = glassMaterial();
     else if (def.emissive) mat = emissiveMaterial(def.emissive, def.power, def.display);
-    else { mat = bakedMaterial(def, ok ? baked.scale : 1); if (!ok) mat.uniforms.uFlat.value = 0.55; }
+    else { mat = bakedMaterial(def, ok ? baked.scale : 1, lmU); if (!ok) mat.uniforms.uFlat.value = 0.55; }
     const mesh = new THREE.Mesh(g, mat);
     mesh.name = key;
     if (def.glass) mesh.renderOrder = 10;
+    // 辉光图层：发光体照常画，其余不透明表面合并进黑色遮挡体
+    if (def.emissive) mesh.layers.enable(GLOW_LAYER);
+    else if (!def.glass) occ.push(part);
     group.add(mesh);
     meshes[key] = mesh;
   }
+  const occMesh = occluderFrom(occ, 0, 0, 0, 0.01);
+  if (occMesh) group.add(occMesh);
 
   // 屏幕图集
   const screenMesh = buildScreens(scene.screens);
-  if (screenMesh) group.add(screenMesh);
+  if (screenMesh) { screenMesh.layers.enable(GLOW_LAYER); group.add(screenMesh); }
 
   // 官方 A 字标（场景声明 logo: { c, h }，贴图由 gfx.logoMaterial 绘制）
   let logoMesh = null;
@@ -300,6 +381,7 @@ export function createArea(mod) {
     logoMesh.position.set(L.c[0], L.c[1], L.c[2]);
     logoMesh.rotation.y = L.ry || 0;
     logoMesh.name = 'logo';
+    logoMesh.layers.enable(GLOW_LAYER);
     group.add(logoMesh);
     meshes.eLogo = logoMesh;   // 供「标志保养」彩蛋的射线检测使用
   }
@@ -315,14 +397,19 @@ export function createArea(mod) {
     const emissives = [];
     // 约定：动态部件的 kit 用「以 pivot 为原点的局部坐标」；若模块声明 world:true 则按世界坐标减去 pivot
     const ox = d.world ? d.pivot[0] : 0, oy = d.world ? d.pivot[1] : 0, oz = d.world ? d.pivot[2] : 0;
+    const docc = [];
     for (const key of d.kit.order) {
       const def = MATS[key];
       const g = geometryFrom(d.kit.parts[key], ox, oy, oz);
       let mat;
       if (def.emissive) { mat = emissiveMaterial(def.emissive, def.power, def.display); emissives.push(mat); }
-      else mat = dynamicMaterial(def.albedo, def.rough, def.metal, 0.75);
-      dg.add(new THREE.Mesh(g, mat));
+      else { mat = dynamicMaterial(def.albedo, def.rough, def.metal, 0.75); docc.push(d.kit.parts[key]); }
+      const dm = new THREE.Mesh(g, mat);
+      if (def.emissive) dm.layers.enable(GLOW_LAYER);
+      dg.add(dm);
     }
+    const dOcc = occluderFrom(docc, ox, oy, oz, 0.004);
+    if (dOcc) dg.add(dOcc);
     group.add(dg);
     dynamics[d.id] = { group: dg, emissives: emissives, pivot: d.pivot };
   }
@@ -341,12 +428,14 @@ export function createArea(mod) {
       const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.1, 1.0, 28, 1, true), holoMaterial([0.3, 0.7, 1.0]));
       cone.position.y = 0.95; cone.material.uniforms.uAlpha.value = 0.45;
       butler.add(core, ring1, ring2, cone);
+      core.layers.enable(GLOW_LAYER); ring1.layers.enable(GLOW_LAYER); ring2.layers.enable(GLOW_LAYER);
       butler.userData = { core: core, ring1: ring1, ring2: ring2 };
       group.add(butler);
       continue;
     }
     const m = new THREE.Mesh(humanoidGeometry(hh.h), holoMaterial([0.35, 0.75, 1.0]));
     m.position.set(hh.pos[0], hh.pos[1], hh.pos[2]);
+    m.layers.enable(GLOW_LAYER);
     group.add(m); holoMeshes[hh.id] = m;
   }
 

@@ -12,7 +12,7 @@ const mod = await import('../shared/' + AREA + '.js');
 const MATS = mod.MATS, ENV = mod.ENV, build = mod.build;
 if (!MATS || !ENV || !build) { console.error('区域模块缺少 MATS / ENV / build'); process.exit(1); }
 
-const M = 22;                 // 每顶点 22x22 = 484 条半球采样
+const M = +(process.env.BAKE_M || 30);   // 每顶点 MxM 条半球采样（原来 22；30 时噪点明显更少，三层各多烤二十来秒）
 const K = M * M;
 const SUN_SAMPLES = 6;
 const MAXB = 8;               // 编码上限
@@ -74,7 +74,7 @@ geo.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
 const bvh = new MeshBVH(geo, { maxLeafTris: 6 });
 
 const ray = new THREE.Ray();
-const hitOut = { ia: 0, ib: 0, ic: 0, u: 0, v: 0, w: 0, mat: '', dist: 0 };
+const hitOut = { ia: 0, ib: 0, ic: 0, u: 0, v: 0, w: 0, mat: '', dist: 0, back: false };
 function trace(ox, oy, oz, dx, dy, dz) {
   ray.origin.set(ox, oy, oz); ray.direction.set(dx, dy, dz);
   const h = bvh.raycastFirst(ray, THREE.DoubleSide);
@@ -107,6 +107,8 @@ function trace(ox, oy, oz, dx, dy, dz) {
   hitOut.ia = ia; hitOut.ib = ib; hitOut.ic = ic;
   hitOut.u = u; hitOut.v = v; hitOut.w = w;
   hitOut.mat = gMat[ia]; hitOut.dist = h.distance;
+  // 打到的是背面（射线方向与面法线同向）：说明起点在某个封闭物体里面
+  hitOut.back = !!(h.face && h.face.normal && (h.face.normal.x * dx + h.face.normal.y * dy + h.face.normal.z * dz) > 0);
   return hitOut;
 }
 
@@ -240,6 +242,157 @@ for (const pk of bakeParts) {
   for (let i = 0; i < n; i++) { const g = map[i] * 3; final[g] = cur[i * 3]; final[g + 1] = cur[i * 3 + 1]; final[g + 2] = cur[i * 3 + 2]; }
 }
 
+// 1.8) 地面光照贴图：顶点色的分辨率撑不起地面上的影子（家具投影、窗框切出来的夕阳光斑），
+// 所以地面单独按「每米 PPM 个像素」烤一张贴图。直射（太阳 + 点光源）按全分辨率算，保证影子边缘清楚；
+// 间接光（天空 + 发光面 + 反弹）变化慢、噪点多，按低分辨率多采样再放大。
+// 落在家具 / 墙体内部的像素没有意义，用周围有效像素向内填充，避免双线性采样把黑边带出来。
+const LMCFG = mod.LIGHTMAP === undefined ? {} : mod.LIGHTMAP;
+let lmInfo = null;
+if (LMCFG && mod.ROOM) {
+  const tL = Date.now();
+  const RM = mod.ROOM, PPM = LMCFG.ppm || 16, PPI = LMCFG.ppmIndirect || 4, LY = 0.045, LM_MAX = 4;
+  const W = Math.round((RM.x1 - RM.x0) * PPM), H = Math.round((RM.z1 - RM.z0) * PPM);
+  const WI = Math.round((RM.x1 - RM.x0) * PPI), HI = Math.round((RM.z1 - RM.z0) * PPI);
+  const rl = mulberry32(90210);
+  const PROBE = [[0, 1, 0]];
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; PROBE.push([Math.cos(a) * 0.6, 0.8, Math.sin(a) * 0.6]); }
+  // 起点是否在物体内部：9 条探测射线里多数打到背面
+  function inside(x, z) {
+    let back = 0;
+    for (const d of PROBE) { const h = trace(x, LY, z, d[0], d[1], d[2]); if (h && h.back) back++; }
+    return back >= 5;
+  }
+  // 向内填充无效像素
+  function dilate(buf, ok, w, h, rounds) {
+    for (let r = 0; r < rounds; r++) {
+      const nb = buf.slice(), nok = ok.slice();
+      let left = 0;
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+        const q = j * w + i;
+        if (ok[q]) continue;
+        let s0 = 0, s1 = 0, s2 = 0, c = 0;
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+          const ii = i + di, jj = j + dj;
+          if (ii < 0 || jj < 0 || ii >= w || jj >= h) continue;
+          const t = jj * w + ii;
+          if (!ok[t]) continue;
+          s0 += buf[t * 3]; s1 += buf[t * 3 + 1]; s2 += buf[t * 3 + 2]; c++;
+        }
+        if (c) { nb[q * 3] = s0 / c; nb[q * 3 + 1] = s1 / c; nb[q * 3 + 2] = s2 / c; nok[q] = 1; } else left++;
+      }
+      buf.set(nb); ok.set(nok);
+      if (!left) break;
+    }
+  }
+  function blur3(buf, w, h) {
+    const out = new Float32Array(buf.length);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) for (let c = 0; c < 3; c++) {
+      let s = 0, ws = 0;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        const ii = Math.min(w - 1, Math.max(0, i + di)), jj = Math.min(h - 1, Math.max(0, j + dj));
+        const wt = (di ? 1 : 2) * (dj ? 1 : 2);
+        s += buf[(jj * w + ii) * 3 + c] * wt; ws += wt;
+      }
+      out[(j * w + i) * 3 + c] = s / ws;
+    }
+    return out;
+  }
+
+  // --- 直射：全分辨率 ---
+  // 太阳和点光源分开存：太阳的影子要锐，点光源（多被灯罩半遮）噪点大，要多模糊几遍
+  const dirL = new Float32Array(W * H * 3), ptL = new Float32Array(W * H * 3), okD = new Uint8Array(W * H);
+  const SUN_S = 24, PL_S = 8;
+  for (let j = 0; j < H; j++) {
+    for (let i = 0; i < W; i++) {
+      const x = RM.x0 + (i + 0.5) / PPM, z = RM.z0 + (j + 0.5) / PPM, q = (j * W + i) * 3;
+      if (inside(x, z)) continue;
+      okD[j * W + i] = 1;
+      if (SUN && SUN.dir[1] > 0) {
+        let lit = 0;
+        for (let sI = 0; sI < SUN_S; sI++) {
+          const dx = SUN.dir[0] + (rl() - 0.5) * 0.03, dy = SUN.dir[1] + (rl() - 0.5) * 0.03, dz = SUN.dir[2] + (rl() - 0.5) * 0.03;
+          if (!trace(x, LY, z, dx, dy, dz)) lit++;
+        }
+        const k = SUN.strength * SUN.dir[1] * (lit / SUN_S);
+        dirL[q] += SUN.color[0] * k; dirL[q + 1] += SUN.color[1] * k; dirL[q + 2] += SUN.color[2] * k;
+      }
+      for (const L of scene.pointLights) {
+        const ddx = L.pos[0] - x, ddy = L.pos[1] - LY, ddz = L.pos[2] - z;
+        const d0 = Math.hypot(ddx, ddy, ddz);
+        if (ddy <= 0 || L.power * (ddy / d0) / Math.max(d0 * d0, 0.3) < 0.004) continue;
+        let acc = 0;
+        for (let sI = 0; sI < PL_S; sI++) {
+          let dx = ddx + (rl() - 0.5) * 2 * L.r, dy = ddy + (rl() - 0.5) * 2 * L.r, dz = ddz + (rl() - 0.5) * 2 * L.r;
+          const d = Math.hypot(dx, dy, dz);
+          dx /= d; dy /= d; dz /= d;
+          if (dy <= 0) continue;
+          if (!trace(x, LY, z, dx, dy, dz)) acc += dy / Math.max(d * d, 0.3);
+        }
+        const k = L.power * (acc / PL_S);
+        ptL[q] += L.color[0] * k; ptL[q + 1] += L.color[1] * k; ptL[q + 2] += L.color[2] * k;
+      }
+    }
+    if (j % 48 === 0) console.error('lightmap direct ' + AREA, j + '/' + H, ((Date.now() - tL) / 1000).toFixed(1) + 's');
+  }
+  dilate(ptL, okD.slice(), W, H, 12);
+  dilate(dirL, okD, W, H, 12);
+  const sunS = blur3(blur3(dirL, W, H), W, H), ptS = blur3(blur3(blur3(blur3(ptL, W, H), W, H), W, H), W, H);
+  const dirS = new Float32Array(W * H * 3);
+  for (let i = 0; i < dirS.length; i++) dirS[i] = sunS[i] + ptS[i];
+
+  // --- 间接：低分辨率，多采样 ---
+  const MI = LMCFG.samples || 42, KI = MI * MI;
+  let indL = new Float32Array(WI * HI * 3);
+  const okI = new Uint8Array(WI * HI);
+  for (let j = 0; j < HI; j++) {
+    for (let i = 0; i < WI; i++) {
+      const x = RM.x0 + (i + 0.5) / PPI, z = RM.z0 + (j + 0.5) / PPI, q = (j * WI + i) * 3;
+      if (inside(x, z)) continue;
+      okI[j * WI + i] = 1;
+      const acc = [0, 0, 0];
+      for (let a = 0; a < MI; a++) for (let b = 0; b < MI; b++) {
+        const r1 = (a + rl()) / MI, r2 = (b + rl()) / MI;
+        const phi = 2 * Math.PI * r1, ct = Math.sqrt(1 - r2), st = Math.sqrt(r2);
+        const dx = st * Math.cos(phi), dy = ct, dz = st * Math.sin(phi);
+        const h = trace(x, LY, z, dx, dy, dz);
+        if (!h) { const L = ENV.sky([dx, dy, dz]); acc[0] += L[0]; acc[1] += L[1]; acc[2] += L[2]; continue; }
+        const m = MATS[h.mat];
+        if (m.emissive) {
+          acc[0] += Math.min(m.emissive[0] * m.power, MAX_RAY_L); acc[1] += Math.min(m.emissive[1] * m.power, MAX_RAY_L); acc[2] += Math.min(m.emissive[2] * m.power, MAX_RAY_L);
+          continue;
+        }
+        const al = m.albedo, ia = h.ia * 3, ib = h.ib * 3, ic = h.ic * 3;
+        for (let c = 0; c < 3; c++) {
+          const dl = direct[ia + c] * h.u + direct[ib + c] * h.v + direct[ic + c] * h.w;
+          const i1 = ind1[ia + c] * h.u + ind1[ib + c] * h.v + ind1[ic + c] * h.w;
+          acc[c] += Math.min(al[c] * INV_PI * (dl + i1), MAX_RAY_L);
+        }
+      }
+      indL[q] = acc[0] / KI + AMBIENT; indL[q + 1] = acc[1] / KI + AMBIENT; indL[q + 2] = acc[2] / KI + AMBIENT;
+    }
+    if (j % 24 === 0) console.error('lightmap indirect ' + AREA, j + '/' + HI, ((Date.now() - tL) / 1000).toFixed(1) + 's');
+  }
+  dilate(indL, okI, WI, HI, 8);
+  indL = blur3(blur3(indL, WI, HI), WI, HI);
+
+  // --- 合成 + 编码（开方编码；不加抖动，否则 PNG 压不动，暗部条带交给运行时的胶片颗粒去打散） ---
+  const rgb = Buffer.alloc(W * H * 3);
+  let lmSum = 0, lmMax = 0;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const fx = Math.min(WI - 1, Math.max(0, (i + 0.5) / PPM * PPI - 0.5)), fz = Math.min(HI - 1, Math.max(0, (j + 0.5) / PPM * PPI - 0.5));
+    const i0 = Math.floor(fx), j0 = Math.floor(fz), i1 = Math.min(WI - 1, i0 + 1), j1 = Math.min(HI - 1, j0 + 1), tx = fx - i0, tz = fz - j0;
+    for (let c = 0; c < 3; c++) {
+      const ind = (indL[(j0 * WI + i0) * 3 + c] * (1 - tx) + indL[(j0 * WI + i1) * 3 + c] * tx) * (1 - tz) +
+        (indL[(j1 * WI + i0) * 3 + c] * (1 - tx) + indL[(j1 * WI + i1) * 3 + c] * tx) * tz;
+      const val = Math.min(LM_MAX, Math.max(0, dirS[(j * W + i) * 3 + c] + ind));
+      lmSum += val; lmMax = Math.max(lmMax, val);
+      rgb[(j * W + i) * 3 + c] = Math.min(255, Math.max(0, Math.round(255 * Math.sqrt(val / LM_MAX))));
+    }
+  }
+  lmInfo = { w: W, h: H, rect: [RM.x0, RM.z0, RM.x1, RM.z1], scale: LM_MAX, y: 0.035, rgb: rgb };
+  console.error('lightmap ' + AREA, W + 'x' + H, 'mean', (lmSum / (W * H * 3)).toFixed(3), 'max', lmMax.toFixed(2), ((Date.now() - tL) / 1000).toFixed(1) + 's');
+}
+
 // 2) 编码输出
 const counts = {};
 const chunks = [];
@@ -266,8 +419,6 @@ let off = 0;
 for (const c of chunks) { all.set(c, off); off += c.length; }
 mkdirSync(new URL('../generated/', import.meta.url), { recursive: true });
 const b64 = Buffer.from(all).toString('base64');
-writeFileSync(new URL('../generated/baked-' + AREA + '.js', import.meta.url),
-  'window.__BAKED_' + AREA.toUpperCase() + '=' + JSON.stringify({ scale: MAXB, counts: counts, data: b64 }) + ';\n');
 
 // 3) 调试图：地面烘焙亮度俯视图（区域提供 DEBUG_FLOOR 时才画）
 function png(w, h, rgb) {
@@ -281,9 +432,26 @@ function png(w, h, rgb) {
   };
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
   const raw = Buffer.alloc((w * 3 + 1) * h);
-  for (let y = 0; y < h; y++) { raw[y * (w * 3 + 1)] = 0; rgb.copy(raw, y * (w * 3 + 1) + 1, y * w * 3, (y + 1) * w * 3); }
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+  // 行滤波用 Sub（与左侧像素求差）：平滑渐变的差值几乎全是 0，压缩后体积只有不滤波的三分之一
+  for (let y = 0; y < h; y++) {
+    const ro = y * (w * 3 + 1), so = y * w * 3;
+    raw[ro] = 1;
+    for (let i = 0; i < w * 3; i++) raw[ro + 1 + i] = (rgb[so + i] - (i >= 3 ? rgb[so + i - 3] : 0)) & 255;
+  }
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
 }
+// 写出烘焙数据：顶点色 + 地面光照贴图（PNG 以 data URI 内嵌，不新增文件类型，file:// 下也不会污染画布）
+const payload = { scale: MAXB, counts: counts, data: b64 };
+if (lmInfo) {
+  const lmPng = png(lmInfo.w, lmInfo.h, lmInfo.rgb);
+  payload.lm = { w: lmInfo.w, h: lmInfo.h, rect: lmInfo.rect, scale: lmInfo.scale, y: lmInfo.y, src: 'data:image/png;base64,' + lmPng.toString('base64') };
+  mkdirSync(new URL('../../debug/', import.meta.url), { recursive: true });
+  writeFileSync(new URL('../../debug/' + AREA + '-lightmap.png', import.meta.url), lmPng);
+  console.error('lightmap png bytes', lmPng.length);
+}
+writeFileSync(new URL('../generated/baked-' + AREA + '.js', import.meta.url),
+  'window.__BAKED_' + AREA.toUpperCase() + '=' + JSON.stringify(payload) + ';\n');
+
 const DF = mod.DEBUG_FLOOR;
 if (DF && kit.parts[DF.part || 'floor']) {
   const fp = kit.parts[DF.part || 'floor'], fmap = partVertGid[DF.part || 'floor'];
