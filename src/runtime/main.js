@@ -246,7 +246,7 @@ const R = 0.38;
   function taskDone(id) { return !!game.state.tasks[id]; }
   function spotOf(hs) { return SPOTS[hs.id] || null; }
 
-  function showArea(id) {
+  function showArea(id, entryPose) {
     ensureArea(id);
     for (const k of ORDER) if (areas[k]) areas[k].rt.group.visible = (k === id);
     curId = id;
@@ -258,7 +258,7 @@ const R = 0.38;
     // 室内模式下把外景整体下沉：1F 让出地面高度差（否则世界地面会赢深度测试盖住地板），顶层下沉到真实高度
     world.group.position.y = -(a.elev || 0);
     world.ground.position.y = a.exterior ? -1.2 : -0.06;
-    const s = a.mod.PLAYER_START;
+    const s = entryPose || a.mod.PLAYER_START;
     player.x = s.x; player.z = s.z; player.yaw = s.yaw; player.pitch = 0; player.vx = player.vz = 0; player.yawTarget = null; player.pitchTarget = null;
     controls.lookDX = controls.lookDY = 0; controls.tap = null;
     captureEnv(id);
@@ -288,7 +288,8 @@ const R = 0.38;
     setTimeout(function () {
       flyIn = null;
       mode = 'play'; game.state.phase = 'lobby'; game.state.startTime = Date.now();
-      showArea('lobby');
+      // 从入口稍靠后的位置看向前台，让竖屏也能看到左侧的今日值班牌。
+      showArea('lobby', { x: -1.4, z: 7.95, yaw: 14 * Math.PI / 180 });
       ui.setEntering(false);
       ui.setPhase('lobby');
       renderTodo();
