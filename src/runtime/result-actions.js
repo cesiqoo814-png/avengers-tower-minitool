@@ -1,17 +1,9 @@
 import { IP } from './config.js';
 
-function buildVersion(options) {
-  const value = options && options.miniToolEnv && options.miniToolEnv.buildVersion;
-  return /^[1-9]\d{6,}$/.test(String(value)) && Number.isSafeInteger(Number(value)) ? Number(value) : 0;
-}
+import { clientVersion } from './storage.js';
 
 async function supportsInvite(xhs, tool) {
-  if (!tool || typeof tool.share !== 'function') return false;
-  let build = buildVersion(xhs.launchOptions);
-  if (!build && typeof tool.getLaunchOptions === 'function') {
-    try { build = buildVersion(await tool.getLaunchOptions()); } catch (_) { return false; }
-  }
-  return Math.floor(build / 1000) >= 9530;
+  return !!tool && typeof tool.share === 'function' && await clientVersion(xhs) >= 9530;
 }
 
 export function bindResultActions(ui) {

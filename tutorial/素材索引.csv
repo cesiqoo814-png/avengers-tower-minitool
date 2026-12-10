@@ -149,5 +149,5 @@
 03-codex/screens/result-share.png,Codex 本机测试截图，result-share 使用模拟接口,390,844,204912,a80dea0ca1f6f603c4bbfc9e295fc203429a171e663ad39b0901758d62233665
 03-codex/screens/simulator-result.png,redapp 全屏模拟器实际画面,1240,900,247636,289b873987db52702745c0c70618bcc281d59b1ff050788aefc781215f1aaf7e
 03-codex/screens/simulator-start.png,redapp 全屏模拟器实际画面,1240,900,333026,6fe80156f809a2d83e2a9790b678b6962f4770633b98310527a49047cc3a608e
-03-codex/当前版小工具.zip,阶段可复现产物，以该目录说明为准,,,854015,9989e6a8467e942ed38a44ed271e953028c1eed34b18cc1c9b2048652961d66b
-03-codex/当前版试玩.html,阶段可复现产物，以该目录说明为准,,,1940868,d9b2c07ac62ea72036927e4a2cb91cce9343dca34caed0607d7c157d85748976
+03-codex/当前版小工具.zip,移动预检修复版，已模拟触摸，待真机,,,852373,ca29ec5dd65a6098eefb718f75ecafec2dcd98e02b38919df56707ca562fa512
+03-codex/当前版试玩.html,移动预检修复版，已模拟触摸，待真机,,,1941778,201dca5ce6043db4c3d26ab2ab12b7f323c47a8f6958511a742e459d6104d473

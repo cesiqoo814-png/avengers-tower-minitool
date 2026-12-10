@@ -9,6 +9,7 @@ import { createGame, dateKey, hhmm, daysUntil } from './game.js';
 import { createUI, h } from './ui.js';
 import { drawCard, loadAvatars } from './card.js';
 import { bindResultActions } from './result-actions.js';
+import { openStorage, soundPreference } from './storage.js';
 import { createAudio } from './audio.js';
 import { IP, TODO, SPOTS, STATS, EGGS, HEROES, COLLEAGUE_LINES, HAMMER_TEXT, EGG_LINES, ROSTER, DEMO } from './config.js';
 import { buildNav, findPath, approach } from './nav.js';
@@ -41,7 +42,7 @@ const R = 0.38;
   const canvas = document.getElementById('gl');
   const game = createGame();
   // 声音：全部实时合成（见 audio.js）。浏览器规定要等第一次点按之后才能出声。
-  const audio = createAudio();
+  const audio = createAudio({ enabled: false });
   loadAvatars();
   const refreshActions = bindResultActions(ui);
 
@@ -937,31 +938,30 @@ const R = 0.38;
   });
 
   // ---------- 存档（容器内用 Storage API，普通浏览器演示用 localStorage） ----------
-  function loadProfile() {
-    const mt = window.xhs && window.xhs.miniTool;
-    if (mt && typeof mt.getStorage === 'function') {
-      return mt.getStorage({ key: 'profile' }).then(function (r) {
-        try { return r && r.data ? JSON.parse(r.data) : null; } catch (e) { return null; }
-      }).catch(function () { return null; });
+  const storage = openStorage(window.xhs);
+  let storedDays = null;
+  let completedShifts = 0;
+  let lobbyReady = false;
+  async function restoreAttendance() {
+    const raw = await (await storage).read('profile');
+    const profile = raw === null ? null : JSON.parse(raw);
+    if (raw !== null && (!profile || !Number.isSafeInteger(profile.days) || profile.days < 0)) {
+      throw new Error('出勤存档无法读取');
     }
-    if (window.xhs) return Promise.resolve(null);
-    try { return Promise.resolve(JSON.parse(localStorage.getItem('avengers-demo-profile') || 'null')); } catch (e) { return Promise.resolve(null); }
+    storedDays = profile ? profile.days : 0;
+    if (lobbyReady && mode === 'title' && !busy) ui.ready(titleStatus());
   }
+  let profileWrite = restoreAttendance().catch(function () {});
   function saveProfile(r) {
-    const data = { days: attendanceDays + 1, eggs: Object.keys(game.state.eggs), last: dateKey(new Date()), best: r.title };
-    attendanceDays = data.days;
-    const mt = window.xhs && window.xhs.miniTool;
-    if (mt && typeof mt.setStorage === 'function') {
-      profileWrite = profileWrite.then(function () {
-        return mt.setStorage({ key: 'profile', data: JSON.stringify(data) });
-      }).catch(function () {});
-      return;
-    }
-    if (window.xhs) return;
-    try { localStorage.setItem('avengers-demo-profile', JSON.stringify(data)); } catch (e) { /* 演示环境忽略 */ }
+    const shifts = ++completedShifts;
+    const data = { eggs: Object.keys(game.state.eggs), last: dateKey(new Date()), best: r.title };
+    profileWrite = profileWrite.then(async function () {
+      // 先确认已有存档，再加上本次打开以来的场次，避免慢读取或临时错误覆盖历史。
+      if (storedDays === null) await restoreAttendance();
+      data.days = storedDays + shifts;
+      await (await storage).write('profile', JSON.stringify(data));
+    }).catch(function () {});
   }
-  let attendanceDays = 0;
-  let profileWrite = Promise.resolve();
 
   // ---------- 启动 ----------
   ui.el.start.addEventListener('click', enterLobby);
@@ -974,10 +974,17 @@ const R = 0.38;
   });
   ui.el.mapClose.addEventListener('click', ui.closeMap);
   // ---------- 声音 ----------
+  const preference = soundPreference(storage);
   ui.setSound(audio.isEnabled(), audio.supported);
+  preference.restore().then(function (on) {
+    if (preference.wasChanged()) return;
+    audio.setEnabled(on, false);
+    ui.setSound(on, audio.supported);
+  }).catch(function () { /* 无法确认旧设置时保持安静，用户仍可手动开启。 */ });
   ui.onSound(function () {
     const on = !audio.isEnabled();
-    audio.unlock(); audio.setEnabled(on);
+    audio.setEnabled(on);
+    preference.save(on).catch(function () { /* 该次选择在本场仍有效。 */ });
     ui.setSound(on, audio.supported);
     if (on) audio.sfx('choose');
     if (mode === 'play') ui.note(on ? '声音已打开' : '已静音', 1400);
@@ -1009,13 +1016,9 @@ const R = 0.38;
   // 首屏先出画面，再建大堂；按钮在大堂就绪后才可点。其余两层排在空闲时段。
   function titleStatus() {
     const controlsHint = FINE_POINTER ? '按住鼠标拖动旋转视角，滚轮缩放' : '拖动旋转视角，双指缩放';
+    const attendanceDays = (storedDays || 0) + completedShifts;
     return (attendanceDays > 0 ? '已出勤 ' + attendanceDays + ' 天 · ' : '') + controlsHint;
   }
-  let lobbyReady = false, profileReady = false;
-  function maybeReady() { if (lobbyReady && profileReady) ui.ready(titleStatus()); }
-  loadProfile().then(function (p) {
-    if (p && Number.isSafeInteger(p.days) && p.days > 0) attendanceDays = p.days;
-  }).catch(function () { /* 用默认文案 */ }).then(function () { profileReady = true; maybeReady(); });
   const idle = window.requestIdleCallback ? function (fn) { window.requestIdleCallback(fn, { timeout: 1500 }); } : function (fn) { setTimeout(fn, 350); };
   function warmRest() {
     const next = ORDER.find(function (id) { return !areas[id]; });
@@ -1025,7 +1028,7 @@ const R = 0.38;
     idle(function () { if (!flyIn && !busy) ensureArea(next); setTimeout(warmRest, 250); });
   }
   setTimeout(function () {
-    ensureArea('lobby'); lobbyReady = true; maybeReady();
+    ensureArea('lobby'); lobbyReady = true; ui.ready(titleStatus());
     setTimeout(warmRest, 400);
   }, 60);
   if (DEBUG) {

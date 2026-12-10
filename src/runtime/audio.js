@@ -44,8 +44,7 @@ export function createAudio(opts) {
   let ctx = opts.ctx || null;
   const offline = !!opts.ctx;
   let master = null, musicBus = null, sfxBus = null, ambBus = null, verb = null, noiseBuf = null;
-  let enabled = true;
-  try { if (!offline && window.localStorage.getItem('avengers-sound') === '0') enabled = false; } catch (e) { /* 存储不可用就默认开 */ }
+  let enabled = opts.enabled !== false;
 
   // ---------- 基础设施 ----------
   function build() {
@@ -473,10 +472,12 @@ export function createAudio(opts) {
     if (want.amb !== 'off' && !ambCur) { ambId = 'off'; ambience(want.amb); }
     return true;
   }
-  function setEnabled(v) {
+  function setEnabled(v, fromGesture = true) {
     enabled = !!v;
-    try { window.localStorage.setItem('avengers-sound', enabled ? '1' : '0'); } catch (e) { /* 忽略 */ }
-    if (enabled) { unlock(); if (ctx && master) master.gain.setTargetAtTime(1, ctx.currentTime, 0.08); }
+    if (enabled) {
+      if (fromGesture) unlock();
+      if (ctx && master) master.gain.setTargetAtTime(1, ctx.currentTime, 0.08);
+    }
     else {
       holdEnd(); music('off'); ambience('off');
       if (ctx && master) master.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
