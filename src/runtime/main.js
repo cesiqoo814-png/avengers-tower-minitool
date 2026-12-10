@@ -339,6 +339,7 @@ const R = 0.38;
       world.group.position.y = 0; world.ground.position.y = -0.06;
       shared.uSunSpec.value = 1;
       ui.setPhase('title');
+      ui.ready(titleStatus());
       ui.fade(false);
       busy = false;
     }, 480);
@@ -944,14 +945,20 @@ const R = 0.38;
     try { return Promise.resolve(JSON.parse(localStorage.getItem('avengers-demo-profile') || 'null')); } catch (e) { return Promise.resolve(null); }
   }
   function saveProfile(r) {
-    const prev = profileCache;
-    const data = { days: (prev && prev.days ? prev.days : 0) + 1, eggs: Object.keys(game.state.eggs), last: dateKey(new Date()), best: r.title };
+    const data = { days: attendanceDays + 1, eggs: Object.keys(game.state.eggs), last: dateKey(new Date()), best: r.title };
+    attendanceDays = data.days;
     const mt = window.xhs && window.xhs.miniTool;
-    if (mt && typeof mt.setStorage === 'function') { mt.setStorage({ key: 'profile', data: JSON.stringify(data) }).catch(function () {}); return; }
+    if (mt && typeof mt.setStorage === 'function') {
+      profileWrite = profileWrite.then(function () {
+        return mt.setStorage({ key: 'profile', data: JSON.stringify(data) });
+      }).catch(function () {});
+      return;
+    }
     if (window.xhs) return;
     try { localStorage.setItem('avengers-demo-profile', JSON.stringify(data)); } catch (e) { /* 演示环境忽略 */ }
   }
-  let profileCache = null;
+  let attendanceDays = 0;
+  let profileWrite = Promise.resolve();
 
   // ---------- 分享 ----------
   async function cardDataUrl() { return ui.el.card.toDataURL('image/png'); }
@@ -1036,12 +1043,14 @@ const R = 0.38;
   applyLook(TITLE_LOOK);
   captureEnv('title');
   // 首屏先出画面，再建大堂；按钮在大堂就绪后才可点。其余两层排在空闲时段。
-  let profileText = (FINE_POINTER ? '按住鼠标拖动旋转视角，滚轮缩放' : '拖动旋转视角，双指缩放'), lobbyReady = false, profileReady = false;
-  function maybeReady() { if (lobbyReady && profileReady) ui.ready(profileText); }
+  function titleStatus() {
+    const controlsHint = FINE_POINTER ? '按住鼠标拖动旋转视角，滚轮缩放' : '拖动旋转视角，双指缩放';
+    return (attendanceDays > 0 ? '已出勤 ' + attendanceDays + ' 天 · ' : '') + controlsHint;
+  }
+  let lobbyReady = false, profileReady = false;
+  function maybeReady() { if (lobbyReady && profileReady) ui.ready(titleStatus()); }
   loadProfile().then(function (p) {
-    profileCache = p;
-    const days = p && p.days ? p.days : 0;
-    profileText = (days > 0 ? '已出勤 ' + days + ' 天 · ' : '') + (FINE_POINTER ? '按住鼠标拖动旋转视角，滚轮缩放' : '拖动旋转视角，双指缩放');
+    if (p && Number.isSafeInteger(p.days) && p.days > 0) attendanceDays = p.days;
   }).catch(function () { /* 用默认文案 */ }).then(function () { profileReady = true; maybeReady(); });
   const idle = window.requestIdleCallback ? function (fn) { window.requestIdleCallback(fn, { timeout: 1500 }); } : function (fn) { setTimeout(fn, 350); };
   function warmRest() {

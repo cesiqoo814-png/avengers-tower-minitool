@@ -1,5 +1,6 @@
 // 无头 Chrome 出图与冒烟测试：node tools/shot.mjs [title|areas|views|flow] [筛选]
 import puppeteer from 'puppeteer-core';
+import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -137,6 +138,11 @@ if (scenario === 'flow') {
 // 第二天：结果页 → 再上一天班 → 重新打卡并做一个选择（曾经在这里因为状态没重置干净而抛异常）
 if (scenario === 'replay') {
   const pick = async (i) => { await page.evaluate((k) => document.querySelectorAll('#sheet .choice')[k].click(), i); };
+  const daysOnTitle = () => page.$eval('#title-status', (el) => {
+    const match = /已出勤 (\d+) 天/.exec(el.textContent);
+    return match ? Number(match[1]) : 0;
+  });
+  const startingDays = await daysOnTitle();
   for (let day = 1; day <= 2; day++) {
     await page.click('#start'); await wait(2800);
     await page.evaluate(() => document.getElementById('todo-next').click());
@@ -151,9 +157,18 @@ if (scenario === 'replay') {
     await snap('replay-day' + day + '-todo');
     await page.evaluate(() => document.getElementById('leave').click()); await wait(1500);
     await snap('replay-day' + day + '-result');
-    if (day === 1) { await page.evaluate(() => document.getElementById('again').click()); await wait(1500); await snap('replay-title'); }
+    if (day === 1) {
+      await page.click('#again');
+      await page.waitForSelector('#title', { visible: true });
+      assert.equal(await daysOnTitle(), startingDays + 1, '再次上班前，首页显示刚完成的出勤');
+      await snap('replay-title');
+    }
   }
   console.log('replay final:', JSON.stringify(await state()));
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => !document.getElementById('start').disabled);
+  assert.equal(await daysOnTitle(), startingDays + 2, '重新打开后，两次出勤都已保存');
+  console.log('replay attendance passed');
 }
 
 const stats = await page.evaluate(() => { const s = document.getElementById('stats'); return s.hidden ? null : s.textContent; });
