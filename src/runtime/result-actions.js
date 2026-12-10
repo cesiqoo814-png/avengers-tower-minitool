@@ -69,20 +69,32 @@ export function bindResultActions(ui) {
       mediaInfo: { image_resources: [{ url: await cardFile() }] }
     });
   }, '未能打开笔记编辑页，可先保存工牌。');
-  action(el.save, async function () {
-    const file = await cardFile();
-    if (tool) {
-      await tool.saveImageToPhotosAlbum({ filePath: file });
-      ui.resultStatus('工牌已保存到相册。');
-      return;
+  el.save.addEventListener('click', async function (event) {
+    if (!event.isTrusted || busy || el.save.disabled) return;
+    busy = true;
+    buttons();
+    ui.resultStatus('');
+    try {
+      const png = el.card.toDataURL('image/png');
+      if (tool) {
+        // 在本次点击里直接传入当前工牌，保留平台所需的用户手势。
+        await tool.saveImageToPhotosAlbum({ filePath: png });
+        ui.resultStatus('工牌已保存到相册。');
+      } else {
+        const link = document.createElement('a');
+        link.href = png;
+        link.download = 'avengers-badge.png';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        ui.resultStatus('已开始下载工牌。');
+      }
+    } catch (error) {
+      ui.resultStatus('工牌未保存，请检查相册权限或稍后重试。');
+    } finally {
+      busy = false;
+      buttons();
     }
-    const link = document.createElement('a');
-    link.href = file;
-    link.download = 'avengers-badge.png';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    ui.resultStatus('已开始下载工牌。');
-  }, '工牌未保存，请检查相册权限或稍后重试。');
+  });
   return refresh;
 }

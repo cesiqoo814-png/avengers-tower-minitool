@@ -68,6 +68,8 @@ try {
     if (scenario !== 'browser') {
       await page.click('#post');
       await page.waitForSelector('#save:not(:disabled)');
+      await page.$eval('#save', button => button.click());
+      assert.equal(await page.evaluate(() => window.calls.filter(([name]) => name === 'save').length), 0);
       await page.click('#save');
       await page.waitForFunction(() => document.querySelector('#result-status').textContent.includes('已保存'));
       const caption = await page.$eval('#share-text', el => el.textContent);
@@ -77,7 +79,8 @@ try {
       assert.equal(note.content, caption);
       assert.equal(note.pageType, 'photo_publish');
       assert.deepEqual(note.mediaInfo.image_resources, [{ url: 'test-badge.png' }]);
-      assert.deepEqual(calls.at(-1), ['save', { filePath: 'test-badge.png' }]);
+      assert.equal(calls.filter(([name]) => name === 'save').length, 1);
+      assert.equal(calls.at(-1)[1].filePath, await page.$eval('#card', card => card.toDataURL('image/png')));
       if (scenario === 'native') {
         await page.evaluate(() => window.__demo.card('thor'));
         await page.waitForSelector('#invite:not(:disabled)');
