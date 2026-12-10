@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 const PLAN = {
   lobby: [['银色手提箱', 'case'], ['电梯口的告示', 'notice'], ['今日值班牌', 'roster'], ['全息大厦模型', 'model']],
   workshop: [['灭火器', 'ext'], ['两团全息球', 'orbs'], ['箭头试制盘', 'arrows']],
-  lounge: [['漏沙的沙袋', 'bag'], ['老式留声机', 'gramophone'], ['飞镖盘和弓', 'darts'], ['地板上的坑', 'dent'], ['外卖纸袋', 'takeout'], ['冥想角', 'yoga'], ['大号酒杯', 'mug'], ['一双旧舞鞋', 'shoes'], ['窗外的停机坪', 'pad']]
+  lounge: [['漏沙的沙袋', 'bag'], ['老式留声机', 'gramophone'], ['飞镖盘和弓', 'darts'], ['地板上的坑', 'dent'], ['外卖纸袋', 'takeout'], ['冥想角', 'yoga'], ['大号饮料杯', 'mug'], ['一双旧舞鞋', 'shoes'], ['窗外的停机坪', 'pad']]
 };
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH || (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/chromium'),

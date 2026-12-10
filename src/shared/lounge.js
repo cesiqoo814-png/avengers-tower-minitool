@@ -94,7 +94,7 @@ function ringYZ(k, mat, cx, cy, cz, r0, r1, seg, nr, facing) {
 }
 
 // ---------------- 小物件 ----------------
-// 酒瓶：腹、肩、颈、口一体成型
+// 饮料瓶：腹、肩、颈、口一体成型
 function bottle(k, mat, x, z, base, h, seed) {
   const r = 0.030 + (seed % 4) * 0.005;
   const sh = 0.60 + ((seed * 3) % 5) * 0.04;
@@ -320,8 +320,8 @@ export function build() {
   for (const x of [BAR.x0 + 0.5, BCX, BAR.x1 - 0.5]) {
     k.tube('chrome', [[x, 0.23, BAR.zF + 0.06], [x, 0.23, BAR.zF + 0.40]], 0.014, 5);
   }
-  // 背后酒架（挂墙，层板在台面之上）
-  const BKR = 0.11;                       // 酒架深度中心 z = -8.89
+  // 背后饮料架（挂墙，层板在台面之上）
+  const BKR = 0.11;                       // 饮料架深度中心 z = -8.89
   for (const x of [BAR.x0 + 0.35, BAR.x0 + 2.3, BAR.x0 + 4.25, BAR.x1 - 0.35]) {
     rb(k, 'metalDark', [x, 2.05, -8.89], [0.035, 1.30, BKR], 0, { bevel: 0.012 });
   }
@@ -330,7 +330,7 @@ export function build() {
     rb(k, 'eWarm', [BCX, y + 0.042, -8.86], [BHW - 0.34, 0.006, 0.04], 0, { bevel: 0.002 });
   }
   rb(k, 'woodDark', [BCX, 2.92, -8.89], [BHW - 0.20, 0.03, BKR + 0.02], 0, { bevel: 0.010 });
-  // 酒架上的瓶子
+  // 饮料架上的瓶子
   let bs = 0;
   for (const y of [1.272, 1.822]) {
     for (let x = BAR.x0 + 0.60; x < BAR.x1 - 0.55; x += 0.30) {
@@ -356,7 +356,7 @@ export function build() {
   ], 12);
   k.ring('chrome', -5.55, 1.302, -8.52, 0.10, 0.135, 0, TAU, 12, 1);
   bottle(k, 'bottleGreen', -5.55, -8.52, 1.16, 0.22, 5);
-  // 酒头塔
+  // 气泡水龙头
   rb(k, 'chrome', [-11.05, 1.38, -8.66], [0.07, 0.28, 0.07], 0, { bevel: 0.014 });
   rb(k, 'metalDark', [-11.05, 1.16, -8.66], [0.12, 0.03, 0.12], 0, { bevel: 0.010 });
   for (let i = 0; i < 3; i++) {
@@ -592,7 +592,7 @@ export function build() {
   // ---------------- 屏幕 ----------------
   const screens = addScreens(k, [
     { c: [-1.40, 2.45, -8.86], w: 2.90, h: 1.62, ry: 0, kind: 'wave', title: 'TOWER FEED', lines: ['city uplink', 'perimeter stable'], color: [0.35, 0.78, 1.0] },
-    { c: [-8.00, 3.30, -8.90], w: 1.05, h: 0.62, ry: 0, kind: 'list', title: 'BAR MENU', lines: ['aged bourbon', 'midnight soda', 'cold brew'], color: [1.0, 0.72, 0.32] },
+    { c: [-8.00, 3.30, -8.90], w: 1.05, h: 0.62, ry: 0, kind: 'list', title: 'ZERO PROOF', lines: ['lime fizz', 'iced soda', 'fruit cooler'], color: [1.0, 0.72, 0.32] },
     { c: [7.40, 2.05, -8.90], w: 0.95, h: 0.55, ry: 0, kind: 'bars', title: 'COOK LINE', lines: ['prep queue'], color: [0.45, 0.95, 0.70] },
     { c: [11.86, 1.78, -6.60], w: 0.66, h: 0.48, ry: -Math.PI / 2, kind: 'status', title: 'FLOOR', lines: ['lounge open'], color: [0.45, 0.85, 1.0] },
     { c: [11.86, 2.80, 0.10], w: 0.95, h: 0.34, ry: -Math.PI / 2, kind: 'status', title: 'LIFT', lines: ['L12'], color: [1.0, 0.80, 0.35] },
@@ -726,7 +726,7 @@ export function build() {
   k.torus('chrome', [YG.x + 1.18, 0.050, YG.z + 0.10], 0.020, 0.003, 8, 3);
   k.tube('chrome', [[YG.x + 1.11, 0.050, YG.z + 0.10], [YG.x + 1.07, 0.050, YG.z + 0.03]], 0.0025, 3);
 
-  // 吧台上一只大得离谱的酒杯
+  // 吧台上一只大得离谱的饮料杯
   const MUGX = -7.35, MUGZ = -8.50;
   k.lathe('metal', [MUGX, 0, MUGZ], [[0.001, 1.113], [0.085, 1.113], [0.092, 1.14], [0.084, 1.40], [0.092, 1.42], [0.078, 1.42], [0.074, 1.15], [0.001, 1.145]], 12);
   k.lathe('gold', [MUGX, 0, MUGZ], [[0.094, 1.17], [0.094, 1.19]], 12);
@@ -836,7 +836,7 @@ export function build() {
   // ---------------- 交互点 / 彩蛋 / 全息 ----------------
   const hotspots = [
     { id: 'hammer', pos: [HAMMER.x, 0.80, HAMMER.z], r: 2.4, label: '举锤挑战', stand: [HAMMER.x, HAMMER.z + 1.30] },
-    { id: 'bar', pos: [-5.30, 1.18, BAR.zF - 0.05], r: 2.4, label: '吧台', stand: [-5.30, BAR.zF + 1.21] },
+    { id: 'bar', pos: [-5.30, 1.18, BAR.zF - 0.05], r: 2.4, label: '无酒精特调吧台', stand: [-5.30, BAR.zF + 1.21] },
     { id: 'kitchen', pos: [5.60, 1.32, KIT.zF - 0.06], r: 2.4, label: '厨房', stand: [5.60, KIT.zF + 1.25] },
     { id: 'sofa', pos: [-10.90, 0.66, 5.60], r: 2.4, label: '沙发区', stand: [-9.80, 5.60] },
     { id: 'elevator', pos: [11.60, 1.30, 0.10], r: 2.2, label: '电梯', stand: [10.50, 0.10] }
@@ -852,7 +852,7 @@ export function build() {
     { id: 'dent', pos: [DENT.x, 0.35, DENT.z], label: '地板上的坑', stand: [DENT.x, DENT.z + 1.95] },
     { id: 'takeout', pos: [5.05, 1.12, -8.50], label: '外卖纸袋', stand: [4.75, KIT.zF + 1.20] },
     { id: 'yoga', pos: [YG.x + 0.4, 0.30, YG.z], label: '冥想角', stand: [YG.x + 0.2, YG.z - 1.25] },
-    { id: 'mug', pos: [MUGX, 1.30, MUGZ], label: '大号酒杯', stand: [MUGX - 0.05, BAR.zF + 1.30] },
+    { id: 'mug', pos: [MUGX, 1.30, MUGZ], label: '大号饮料杯', stand: [MUGX - 0.05, BAR.zF + 1.30] },
     { id: 'shoes', pos: [SHOE.x, 1.20, SHOE.z], label: '一双旧舞鞋', stand: [SHOE.x + 1.25, SHOE.z + 0.45] },
     { id: 'pad', pos: [0, 1.25, 8.95], label: '窗外的停机坪', stand: [0.6, 7.55] }
   ];

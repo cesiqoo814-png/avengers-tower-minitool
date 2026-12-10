@@ -199,7 +199,7 @@ export function drawCard(canvas, r) {
     g.fillStyle = vcolor || '#ffffff'; g.font = vfont;
     g.fillText(value, X, y + (dy || 48));
   };
-  field('姓名', r.name, 250, 'bold 66px ' + FONT, null, 68);
+  field('特工代号', r.name, 250, 'bold 66px ' + FONT, null, 68);
   field('工号', r.id, 362, '600 42px ' + MONO, accent, 48);
   field('部门', r.dept, 458, '38px ' + FONT, null, 46);
   // 权限等级：8 格

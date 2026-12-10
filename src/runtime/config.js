@@ -115,12 +115,12 @@ export const SPOTS = {
     ]
   },
   bar: {
-    area: 'lounge', target: 'bar', main: false, title: '吧台', repeat: true,
-    q: '吧台没人。酒瓶在发光。',
+    area: 'lounge', target: 'bar', main: false, title: '无酒精特调吧台', repeat: true,
+    q: '这里的特调都不含酒精。冰桶刚补满，今天想喝点什么？',
     options: [
-      { id: 'special', label: '来一杯招牌特调', fx: { social: 2, grit: 1 }, log: '喝了特调', reply: '杯沿有蓝色火焰。味道比想象中温和。' },
-      { id: 'soda', label: '只要一杯气泡水', fx: { vigor: 2 }, log: '气泡水', reply: '气泡水。健康，但有点无聊。' },
-      { id: 'mix', label: '给同事调一杯，再给自己一杯', fx: { social: 3 }, log: '调酒', reply: '你的调酒技术意外地不错。' }
+      { id: 'special', label: '尝尝青柠特调', fx: { social: 2, grit: 1 }, log: '喝了青柠特调', reply: '青柠碰上碎冰，第一口就醒神了。' },
+      { id: 'soda', label: '来杯冰镇气泡水', fx: { vigor: 2 }, log: '气泡水', reply: '气泡噼啪作响。索尔凑过来问，是谁在杯子里打雷？' },
+      { id: 'mix', label: '给同事和自己各调一杯果饮', fx: { social: 3 }, log: '调了两杯果饮', reply: '你刚插好薄荷叶，同事已经端走了一杯。' }
     ]
   },
   kitchen: {
@@ -177,7 +177,7 @@ export const EGGS = {
   dent:       { name: '地板上的坑', area: 'lounge', hint: '吧台前面围着锥桶的地方' },
   takeout:    { name: '外卖纸袋', area: 'lounge', hint: '厨房台面上' },
   yoga:       { name: '冥想角', area: 'lounge', hint: '南窗边的垫子和茶盘' },
-  mug:        { name: '大号酒杯', area: 'lounge', hint: '吧台上最大的那只杯子' },
+  mug:        { name: '大号饮料杯', area: 'lounge', hint: '吧台上最大的那只杯子' },
   shoes:      { name: '一双旧舞鞋', area: 'lounge', hint: '书架侧面的挂钩' },
   pad:        { name: '窗外的停机坪', area: 'lounge', hint: '隔着南侧落地窗往外看' },
   case:       { name: '银色手提箱', area: 'lobby', hint: '大堂北侧东边的长凳上' },
@@ -212,7 +212,7 @@ export const COLLEAGUE_LINES = {
   colleagueA: ['欢迎入职。工牌别弄丢，补办要等三个工作日。', '今天别惹博士生气，伽马读数一高我就得跑。'],
   colleagueB: ['听说你是新来的？简报台在环形前台中间。', '锤子的事……我劝你别试。真的。'],
   tech: ['工坊的规矩：别乱碰机械臂，除非你戴了护目镜。', '展示柜里那七套，每一套都有自己的脾气。'],
-  colleagueC: ['顶层视野最好。吧台随便喝，记在部门账上。', '那把锤子放了很久了，没人敢动。']
+  colleagueC: ['顶层视野最好。吧台的青柠特调记在部门账上。', '那把锤子放了很久了，没人敢动。']
 };
 
 export const HAMMER_TEXT = {
