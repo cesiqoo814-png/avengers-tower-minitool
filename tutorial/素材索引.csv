@@ -1,0 +1,153 @@
+﻿相对 tutorial 的路径,来源或用途,像素宽,像素高,字节,SHA256
+01-minimax/M4历史包.zip,阶段可复现产物，以该目录说明为准,,,389170,b8f2213e31ecfd0dbc1c35398a4dd1f6da170d7eb16b452ead7aa688c0c98ba1
+01-minimax/debug/01-title.png,MiniMax 工作区历史出图,585,1266,741363,7a0b8494bda97db8a62002320db7ddc8624dc6455f8e48d4c18335a9ffac3d6b
+01-minimax/debug/02-lobby-entry.png,MiniMax 工作区历史出图,780,1688,540716,0cace65a6e3b69087fae945538fc0f9cf6e114b95ccbb0d187cd1f0586184403
+01-minimax/debug/02-lobby.png,MiniMax 工作区历史出图,585,1266,703243,2a28302b2293f168180f9a30f927b1444aca956a12fda776880173c842b89ae0
+01-minimax/debug/03-after-clockin.png,MiniMax 工作区历史出图,585,1266,456273,9b9d51fed138831ba35a9e7cb145880bac0ef73277bfc09c44807a25bcaa3e3d
+01-minimax/debug/03-clockin-choice.png,MiniMax 工作区历史出图,585,1266,496190,78b2bb4e7bbdefe5417138680912500caeba899d8dd5c324d81d9964a4361d1f
+01-minimax/debug/03-view-north.png,MiniMax 工作区历史出图,780,1688,414831,027818887bd61d5ea537babf8669407c8f6a6aca280adeaf66e08765809ae14d
+01-minimax/debug/03-workshop.png,MiniMax 工作区历史出图,585,1266,795958,c3a35a629da3d70accf3846cbeebf656cbc54d0b3556805d4a321134d8cefa8d
+01-minimax/debug/04-after-clockin.png,MiniMax 工作区历史出图,780,1688,511066,4da8d7f064fbf5316dcbec44e4b7dd044adb04d72d631c6a00fcdf4a8a6a6db3
+01-minimax/debug/04-brief.png,MiniMax 工作区历史出图,585,1266,439473,deb0c3b94ccc3a02459ba194edf74bd95d35f608e7942e5479cd11d93543ffcb
+01-minimax/debug/04-lounge.png,MiniMax 工作区历史出图,585,1266,672640,7d44074ec206c9e71a093a6b592a87b09774d3263678eaec7bd8debe583e392b
+01-minimax/debug/04-view-south.png,MiniMax 工作区历史出图,780,1688,413058,91e7c78db62dac595729f9844feae59b01a62df2154575801f00b347be086e8a
+01-minimax/debug/05-brief.png,MiniMax 工作区历史出图,780,1688,477579,d2af7b7783aaa541ced8363d91c6008a0ba3ad98f2e47ad213f5111bf540e1bb
+01-minimax/debug/05-map.png,MiniMax 工作区历史出图,585,1266,233508,00edcba73bdfa536290b647164210bc8cd13742683653989a96871a727d3d3f0
+01-minimax/debug/05-view-east.png,MiniMax 工作区历史出图,780,1688,555844,d129f66075b1c3a8e3754ec66ba74594d9f8f0d9c5e1c0976ae6604f16fefe48
+01-minimax/debug/06-armor.png,MiniMax 工作区历史出图,585,1266,390250,40c8113dd07132d4e02a40c629c463f12d974e16048d503188adc8ddba4236bf
+01-minimax/debug/06-hammer.png,MiniMax 工作区历史出图,780,1688,470705,f68eaee1bad1c448d82b42e6fcf9d866d3910edb08914559541963e2093f5a2b
+01-minimax/debug/06-view-west.png,MiniMax 工作区历史出图,780,1688,421686,c57d327d094f53f7050ae859c66ac1cd9aa30ba7efe280d5852d072ac695d240
+01-minimax/debug/07-hammer.png,MiniMax 工作区历史出图,585,1266,420608,2354cfcad33761f06b71a25bbe7b25f767150471d565ba21727bf6ec6095d376
+01-minimax/debug/07-result.png,MiniMax 工作区历史出图,780,1688,370782,6f1d37fa56ba05fd5f6ffa4c693cf7d722d4e15fe9b275939d42b8a24f715eeb
+01-minimax/debug/07-view-desk.png,MiniMax 工作区历史出图,780,1688,444329,634327b9c3c0e9f53df0ade4459f8fa9834bb0641a1bbb809e93a70111c9df63
+01-minimax/debug/08-hammer-result.png,MiniMax 工作区历史出图,585,1266,475759,2a12516972bb8e3d7f727dcfc149eab579961c96353dd6cb0a07794ea64aaaaf
+01-minimax/debug/08-view-logo.png,MiniMax 工作区历史出图,780,1688,373792,5c28d5ee0ba044eee8b05f35acabaf2c238431b057459b67ca46ca1fa0178456
+01-minimax/debug/09-result.png,MiniMax 工作区历史出图,585,1266,379632,70697cad7ff5e80d8769c06f97f888f63f04086868aa29266010790d4184bdad
+01-minimax/debug/card-auto.png,MiniMax 工作区历史出图,1080,1440,1441640,63f6e0fa74da3ee14d1b258defe80a8d5dbbbff0d2628b431049a6583ecf2191
+01-minimax/debug/card-thor.png,MiniMax 工作区历史出图,1080,1440,1475842,67d4fe772e3146cc36d969b6a96d9a408bdef5d3884491031a0e9f1d82da82f2
+01-minimax/debug/card-widow.png,MiniMax 工作区历史出图,1080,1440,1434232,30df617561f29576330545728bc2c246a9991ff8a23e3eba8813c876d938fdc1
+01-minimax/debug/dbg-3d.png,MiniMax 工作区历史出图,585,1266,794882,ebf8d41af5c4c7817bfe51ec1314131a0037aac1de2254aa570fc37fe915bf99
+01-minimax/debug/floor-a.png,MiniMax 工作区历史出图,390,844,381068,c39333c31acc02fa19e3afc4153a9ace564d4b8425d418fadcb27f3ae771aca8
+01-minimax/debug/floor-bake.png,MiniMax 工作区历史出图,81,61,11702,5c776c3fd4d767294060aab9cb1b60617cf5f34f7904dcad866876fac9a30c14
+01-minimax/debug/floor-dpr1.5.png,MiniMax 工作区历史出图,585,1266,765903,27fa76fa8792d187697dbcaa294bcebcd8a18c597b0e5d89faaa37f20d3be1bb
+01-minimax/debug/lg-bar.png,MiniMax 工作区历史出图,585,1266,560667,0bc51ea005e69a6e4bf1f73d1d855cd27a5e65fcb5af18e884bfdc1725d36492
+01-minimax/debug/lg-hammer.png,MiniMax 工作区历史出图,585,1266,578149,6bcf8265507f4094dbbdb80b9f023c35b37c08a831b873faf0e257e65c9fc034
+01-minimax/debug/lg-main.png,MiniMax 工作区历史出图,585,1266,586940,383799568937ec4bfe49353d9f961a9c22d5178b3dbc0bdb4e030b0f02f3e0ae
+01-minimax/debug/lg-sofa.png,MiniMax 工作区历史出图,585,1266,587588,8b028a7af54fd98e305de9f2b165ddca9546067f1c0fd1d85352a56cf4ad6742
+01-minimax/debug/lg-window.png,MiniMax 工作区历史出图,585,1266,586826,fc4f8c9701cea5067da3f1c8a60607f7704aebb1fb99c9d4442bf31f983dce95
+01-minimax/debug/lobby-desk.png,MiniMax 工作区历史出图,585,1266,667577,02dc359a98484bedc88846a0321fc8fce1fd7c148a567f7da626f84facff937f
+01-minimax/debug/lobby-east.png,MiniMax 工作区历史出图,585,1266,703444,81e3a5b2d89210755f0abc2768fe85b2b85073f5076b573c6d9304b26da96da5
+01-minimax/debug/lobby-floor.png,MiniMax 工作区历史出图,49,37,5308,e861b0049c3c222e49195bfb123a4ace3ea34c7d46ea95acd9e8c33103d60a02
+01-minimax/debug/lobby-logo.png,MiniMax 工作区历史出图,585,1266,584217,2c338c656f9886001980af7a6f5d68f154bcebe64dfddc9510aa7b5b527a660f
+01-minimax/debug/lobby-north.png,MiniMax 工作区历史出图,585,1266,700816,e4266db4626848afcad08cdb9d167267827e0adea98d0f23fd882b4864cb6a4e
+01-minimax/debug/lobby-west.png,MiniMax 工作区历史出图,585,1266,611411,bffebefe85415d49d0308ef4ae2b340651b722bcab9f6fd99db8e70f8fe2239d
+01-minimax/debug/lounge-floor.png,MiniMax 工作区历史出图,41,31,3284,b28b1c5e534a331d2d8813353304d6b202e906fa87d24937d7c4dd89fe7d1961
+01-minimax/debug/preview-lobby-0.png,MiniMax 工作区历史出图,640,400,216946,f0b1ff7aa74cf362b893506d70c6b0865bc15182e4ac667a327859af52090d8e
+01-minimax/debug/preview-lobby-1.png,MiniMax 工作区历史出图,640,400,138111,24b3a2ef6bddd2a9da0c1e3881a52b649d881b43629aa4caaf88267a32daf088
+01-minimax/debug/preview-lobby-2.png,MiniMax 工作区历史出图,640,400,168798,5966ab6997eac32e2c61c9938177c1ac0bba8aed34b9ae83f657fd4afebee30e
+01-minimax/debug/preview-lobby-3.png,MiniMax 工作区历史出图,640,400,187785,9bff3271a1044a336fdd7cfb593f8eda2777805c5308c329d6fdd63ed6c63803
+01-minimax/debug/preview-lobby-4.png,MiniMax 工作区历史出图,640,400,219084,394203834ba81369c2ba3bb354f6e97ebddbab068809ee6d6423ad160dd7827f
+01-minimax/debug/preview-lounge-0.png,MiniMax 工作区历史出图,640,400,180581,832609a0225c1c4ca01f54f10a6a4511e2d4a36dd47a2e69b5f3645f982e2c76
+01-minimax/debug/preview-lounge-1.png,MiniMax 工作区历史出图,640,400,182021,7dc9b247073653d3ec328f68db09697d4462c7da95fa1dc61a202a2874bce612
+01-minimax/debug/preview-lounge-2.png,MiniMax 工作区历史出图,640,400,202626,23ea6f95ab003b9ab418958a65112daadb57249ea1bd333e2c2a5fa5da806d8c
+01-minimax/debug/preview-lounge-3.png,MiniMax 工作区历史出图,640,400,203233,b84974059a1d2e9c78d46c82b8a2016a22b9d09133a5e022fd3fb4a2f6f5dc85
+01-minimax/debug/preview-lounge-4.png,MiniMax 工作区历史出图,640,400,174694,8aaff8d3fffdb7f8b5e46adbb73f50e088c17e7b615b43cb56ae22808a1fdcf0
+01-minimax/debug/preview-lounge-5.png,MiniMax 工作区历史出图,640,400,194387,a7c0be5879b34d7cceb0048ba5ce357fb3f301c6b39606739cd5f104443681a4
+01-minimax/debug/preview-lounge-6.png,MiniMax 工作区历史出图,640,400,140912,c22dc58b8d6123b433ec1bdec9c9f2508eb01cd068e041ff64e61ef41ee3a75a
+01-minimax/debug/preview-lounge-7.png,MiniMax 工作区历史出图,640,400,139323,12901de3b2b59972af2034d93402cd56df951ce85c6f81d02d44e3e13b4da9eb
+01-minimax/debug/preview-workshop-0.png,MiniMax 工作区历史出图,640,400,157273,7860222aa96a1b7f66d0b3493daae6297f1af750d89d392f6aada743fb67c535
+01-minimax/debug/preview-workshop-1.png,MiniMax 工作区历史出图,640,400,156998,2883f35c42a94b4f6f78cc90643a75081285de700338800c78f8e88b2ff01d69
+01-minimax/debug/preview-workshop-2.png,MiniMax 工作区历史出图,640,400,164185,22fec666cc4707e8ae01a6594c77f56f3e96718cb75befa1e2042d070060ff92
+01-minimax/debug/preview-workshop-3.png,MiniMax 工作区历史出图,640,400,147908,24c7cb8b43bafaf47f3d75bde78bab4d3369050bee865b712a7fab56597cd860
+01-minimax/debug/preview-workshop-4.png,MiniMax 工作区历史出图,640,400,155773,6535124647754701fca57d52b42a515132da27983f5361ebd5c86a9ab9937de3
+01-minimax/debug/sheet.png,MiniMax 工作区历史出图,585,1266,505188,008e8b545f7ed0402b8627388325b431044b19aa6b486eb8274478e0a7835da5
+01-minimax/debug/title-amber.png,MiniMax 工作区历史出图,585,1266,741207,bea5a2546b57633c622ff51fa2d8761bdf1dd4098faea47adbd627d68aa5067e
+01-minimax/debug/title-card.png,MiniMax 工作区历史出图,585,1266,727311,f1e0945667bd7f5760f7b92e40af934cb20e2fdf775341f54c47e63e0b100884
+01-minimax/debug/title-holo.png,MiniMax 工作区历史出图,585,1266,742866,0dca1fd20edb9418194fcad10fea8f953e0d5327de1f523c40a58c85f743d966
+01-minimax/debug/workshop-floor.png,MiniMax 工作区历史出图,48,37,4473,60716ed17dd6e6a4cea2ade6e486702e368eb7456d7b35d6c4e2c8d33c476eac
+01-minimax/debug/ws-bench.png,MiniMax 工作区历史出图,585,1266,578963,2dc0439038b7b53eb7994a179a96c974af8eeceeece5afa33665df65aeb9603d
+01-minimax/debug/ws-hall.png,MiniMax 工作区历史出图,585,1266,578518,bc1844abed3df0c774177b665a566e10afb4ba27b40ea6b362b87da338783a93
+01-minimax/debug/ws-left.png,MiniMax 工作区历史出图,585,1266,597235,656e8b1544955b5fe10331fafec8028315ffc84bef57028cbe1b5a7609094f91
+01-minimax/debug/ws-platform.png,MiniMax 工作区历史出图,585,1266,592102,573bfb0f13fb8f59b9e143b6ef446c4992b2014b2bef14e213c0cce5e2c966da
+01-minimax/debug/ws-right.png,MiniMax 工作区历史出图,585,1266,608150,d84531d67affa69ef204714a4f5310d06b2620861e8f6efd8bc28545aaba29a5
+01-minimax/loading-feedback.png,MiniMax 真实试玩反馈，裁去姓名栏,934,187,27318,0dfdee375840e4b54003b417bc16110b9f69f4aaa83d8489ea9f3bd18254a768
+01-minimax/preview/01-title.jpg,MiniMax 工作区历史出图,508,1100,99248,c60a0a34d5938264bb9d06f4a0bb327ffdd8bfd94404364ec7f5758225eccd30
+01-minimax/preview/02-lobby.jpg,MiniMax 工作区历史出图,508,1100,127837,59358742be95f642343a29c63dd64430b8d8e837cef6b9a016ef89f59966d6c3
+01-minimax/preview/03-brief.jpg,MiniMax 工作区历史出图,508,1100,105600,fe7d6521e8380eef4d08de83c91aad160487e22cbe89ef31b6e64808227b9d1e
+01-minimax/preview/03-workshop.jpg,MiniMax 工作区历史出图,508,1100,129188,f9693267bf6ca1fe75c9a229b9d13076124d05093317df4b5579682e32a8e07a
+01-minimax/preview/04-badge.jpg,MiniMax 工作区历史出图,508,1100,105924,0155ce9d1b5e9b8af2f3d2f9effffafc16b43c7a91744f27f099a8638814c0e2
+01-minimax/preview/04-brief.jpg,MiniMax 工作区历史出图,508,1100,109117,082293cc100c3c29d8c6bb4ce951b480b00172144bb8694e626a9b7852090495
+01-minimax/preview/04-lounge.jpg,MiniMax 工作区历史出图,508,1100,119464,5411835d16f59119d3c171211798741d5a11d738b049eb9ba1953d6b801508e3
+01-minimax/preview/05-map.jpg,MiniMax 工作区历史出图,508,1100,80440,3123e9fe699159e6267297b8b30ea641c53fc5aa2e3f73a1e67ab954b68fc011
+01-minimax/preview/06-armor.jpg,MiniMax 工作区历史出图,508,1100,97847,e1c43a2ddca204513765ad94c4f755265516106cd9d2bd97b3ffaa5e6ec2ff0f
+01-minimax/preview/07-hammer.jpg,MiniMax 工作区历史出图,508,1100,109182,42eb65542fad22a63816bc2b0d4df1d9b18dca409097027025e2f8f891a08acd
+01-minimax/preview/09-result.jpg,MiniMax 工作区历史出图,508,1100,106552,bfd2534eff6aff9d6561d20c7448472480eae460e49d72cfc47ffda49407935e
+01-minimax/references/feedback-reference-1.png,原会话所附第三方参考，仅供研究,568,804,54409,d6b2ca06ca54b1ee11feb0c4b4081129ebe2a850e91b925b764d769723afb1f6
+01-minimax/references/feedback-reference-2.png,原会话所附第三方参考，仅供研究,736,710,103474,29014dc1d3e30548e7b4b386e8ae4b0c7aa8207a9d353227694dd5624d0dd36e
+01-minimax/references/feedback-reference-3.png,原会话所附第三方参考，仅供研究,794,596,55044,a625f748ffce7648a9fb3c1d73494dc2cbf6c5637ca084ea3d544785aaa49ccc
+01-minimax/references/moodboard-1.jpg,创作时使用的外部参考，仅供研究,736,920,164043,d493b22196a5aff727375e216aad258de1143ed31d792dc782a47a65b24c9fe3
+01-minimax/references/moodboard-2.jpg,创作时使用的外部参考，仅供研究,735,418,53031,f18b48f10fffb1791c79903e9085fe95dd2e9d24d356a3acd05b58279bc6cacf
+01-minimax/references/moodboard-3.jpg,创作时使用的外部参考，仅供研究,736,1308,213971,6d2f2dd61887b4d2915f1667218821f0adb84778c79f979716e2674890f3ed80
+01-minimax/需求与试玩反馈.md,MiniMax 创作者原话摘录,,,2893,ce1caa49b6c50a31cad059aed733ea5ff6446d2bf1863a5cb3ba24e39e610f31
+02-flowith/audio/配乐试听-原创主题.mp3,原创 Web Audio 配乐与音效的导出试听,,,1213171,052b8cdaefeae05ac553f0ca1e9fc0d0461a1c82a48c24a951adc6c4a5802502
+02-flowith/audio/音效试听-41个.mp3,原创 Web Audio 配乐与音效的导出试听,,,2188478,83b730c63347d79af16f8c2ae05402f4c9d9555c0b3bd2d0b00a6131b46d5a61
+02-flowith/avatars/工牌头像 01 技术专家.png,Flowith · Nano Banana 3 生成原图,1024,1024,1008100,7c943c2e695fa6658398420ff699c2c01098c81cbdbbc70e52a9ea810e141cd8
+02-flowith/avatars/工牌头像 02 战术核心.png,Flowith · Nano Banana 3 生成原图,1024,1024,1122314,489fabb2b2db9d7dc2a2e354d5779e17e78f085bf2abd399cc19626d46983644
+02-flowith/avatars/工牌头像 03 雷霆同事.png,Flowith · Nano Banana 3 生成原图,1024,1024,1019445,c2d6ca081d03aaf21f5f39eb184c39fa8fc470b3e960f3018a924a58a9039a9d
+02-flowith/avatars/工牌头像 04 体能担当.png,Flowith · Nano Banana 3 生成原图,1024,1024,994632,361e627f68d8ba54fc81ccb325e32490df4384adc09688d070cbc406d58866fd
+02-flowith/avatars/工牌头像 05 情报专家.png,Flowith · Nano Banana 3 生成原图,1024,1024,1025348,98bc8f31ceb0cee720e29677345658677c91ebe14fd742622d27a483ceed3627
+02-flowith/avatars/工牌头像 06 观察者.png,Flowith · Nano Banana 3 生成原图,1024,1024,962592,4d5f7e2841765b00a4ae344a56ee8f2a4521b2f0af89c7b6cab83ddb05716fcd
+02-flowith/avatars/工牌头像 07 好奇新人.png,Flowith · Nano Banana 3 生成原图,1024,1024,1076799,69a57c998009a442b337503e111bd23d763e6770f2fe42eecb2fddc9ce726302
+02-flowith/avatars/工牌头像 08 学者.png,Flowith · Nano Banana 3 生成原图,1024,1024,979474,8feefe09cc3f56daa801dd7b772b7ee09b03672aff9fda59e76d5a33c78e7b1e
+02-flowith/avatars/工牌头像 09 守护者.png,Flowith · Nano Banana 3 生成原图,1024,1024,924881,22618569fd6d396de253e0cb8a6c47f0bc42d8eea9b53f606aea0fd7dd0d9850
+02-flowith/avatars/工牌头像 10 共情者.png,Flowith · Nano Banana 3 生成原图,1024,1024,939611,8f8c8986fc1d2746b3afc0723564fb4e01ece203adccbcd524678f1f3f271293
+02-flowith/avatars/生成提示词.md,Flowith 十次生成的模型字段和完整提示词,,,7752,7d71df926dd95517e5c938fac437cd32998695da901cbc551589a1381a93dacd
+02-flowith/boards/优化前后对比.jpg,Flowith 阶段成果拼图,1920,2194,717656,f574c5a8662f0a85d7d4134e0dd0841f5629d062156be8a2254bbe590bcbd529
+02-flowith/boards/工牌头像-十张原创形象.jpg,Flowith 阶段成果拼图,1868,994,275307,35e61172599f2b97b45373f5d7f3126a2cdcc9686360014b3cf5c502b04a9872
+02-flowith/boards/彩蛋在哪-27处到达画面.jpg,Flowith 阶段成果拼图,2274,2004,655127,88e3ace81b1c2c8d6d6b49bee52a30d7c250b711f1b63ef6b5206f8a53e8d620
+02-flowith/boards/新界面-游戏内实拍.jpg,Flowith 阶段成果拼图,2400,866,345340,d31919d0eeb8a7cacd7d51c6f8802116cb9278b2f2d40ff8407501035cbec76b
+02-flowith/boards/新置景-三层的原创物件.jpg,Flowith 阶段成果拼图,2630,1092,458370,dd56a25812e57bb225ee44d7f597ea78fdc331de3f9fe3ddd26d834d0d3841b2
+02-flowith/boards/更多截图-大堂-工坊-休息区.jpg,Flowith 阶段成果拼图,2400,1025,436780,ee3b6cc288f2857f17f10b90f5ac3cf7e8fd0dfa38d17512736d0ff2dd9c25ca
+02-flowith/boards/界面重做-方案总览.jpg,Flowith 阶段成果拼图,2000,2305,613867,550723f2dc39d542b83f7420d324180e59d7dcaff3c2dc5a0174ad13934ec1ff
+02-flowith/boards/第三轮-改动一览.jpg,Flowith 阶段成果拼图,2118,990,369960,a6a6f53c7e2c0b1e3c8b43247ef61080f7ad0803aff141755f4d0fcd174b6ada
+02-flowith/feedback/flowith-2-01.png,Flowith 用户试玩反馈,1326,1476,2389895,2108585e17f32bd65b52cc435ee27ab0bf853f5e16aadca112556243834c3670
+02-flowith/feedback/flowith-2-02.png,Flowith 用户试玩反馈,634,824,424411,f0582efef5da4fbb36610184b952d510cf670b7c60a1b6b86cfe74be663da064
+02-flowith/feedback/flowith-3-01.png,Flowith 用户试玩反馈,1236,746,658050,eaeb27f7b19ade3fb55d942fcbf37c06b652d4338013b477174ba1a19bbfdd26
+02-flowith/feedback/flowith-3-02.png,Flowith 用户试玩反馈,936,226,293713,9204c5ab5f4336fb901e7e796c028731fa21656da5709e3015e0601076ea07d5
+02-flowith/feedback/flowith-3-03.png,Flowith 用户试玩反馈,562,754,659064,2669a8bac3ca47346c6dee56f8caff74921904bbeff4415576cd979334ade1e2
+02-flowith/feedback/flowith-3-04.png,Flowith 用户试玩反馈,278,318,135240,653f4b936b168f9079d122ef25bbd522f2ab4b68535eb9555a186ffeba642e33
+02-flowith/notes/优化说明.md,Flowith 阶段原说明，移除临时站点信息；数值与规范是当时的记录,,,3028,9397271e52cf2cb3a080d6d1ca369c8b2ed3d23ae496b28a9f8174421bfac87f
+02-flowith/notes/创作者反馈.md,Flowith 创作者原话与六张归档截图,,,1630,1848ffc00c23d00efdcb508d324b40323b7eb876180670fc1f68515b6ae4c2b6
+02-flowith/notes/沉浸感升级方案.md,Flowith 阶段原说明，移除临时站点信息；数值与规范是当时的记录,,,8153,e14faab48cc87214692d3c2533da8f8cb2037041a9e85e918ba904416387e82e
+02-flowith/notes/第三轮-这次改了什么.md,Flowith 阶段原说明，移除临时站点信息；数值与规范是当时的记录,,,4617,7f2963f0f6e5b970f3a164208d7ecd106a5c8ea2e58a1106038935eddcc8d07a
+02-flowith/notes/第二轮-做了什么.md,Flowith 阶段原说明，移除临时站点信息；数值与规范是当时的记录,,,3822,afdc0e8b720229c3678adb8989ca962be2392c3da3d12b3e2b41f0dff910f6f9
+02-flowith/notes/首次优化.patch,阶段可复现产物，以该目录说明为准,,,112692,143d8029ebaf2599371aa42aab6279fd00973a73930f701383d3c31f1113e94a
+02-flowith/versions/avengers-round-3.bundle,Flowith 原始 Git 交付包,,,3222105,60dadd255bdff4d64e553e4b8a99480541eeedcc562e47a048cde61eabc09065
+02-flowith/versions/v05.zip,Flowith 文件夹历史版本 v5,,,573686,885924664dc26bc08f0d399e52181e1afe1f3ea1a53593b81c935528cfa164db
+02-flowith/versions/v13.zip,Flowith 文件夹历史版本 v13,,,574066,d2512d96d87224dad135aad3fea273670d3fb85544026e86d3d2a07d35198679
+02-flowith/versions/v17.zip,Flowith 文件夹历史版本 v17,,,646295,d193a50c9e0d56de8876ef09b32690147ad4d5db795ae5b48b102b9f0efe0ee7
+02-flowith/versions/v29.zip,Flowith 文件夹历史版本 v29,,,854040,7b2e187d09bcd82fa9d44b9fa22a2516e62cea5253e967835c7ae58c30835ce2
+02-flowith/三套界面演示.html,阶段可复现产物，以该目录说明为准,,,773419,4ada3c8c70a6ab98f9965089c7bc8a6fb7a4e21a4fa1ccd5a336ae41d1e3ffab
+02-flowith/第三轮试玩.html,阶段可复现产物，以该目录说明为准,,,1939916,a1003ba8db1841e18720646e4a7cf272e7590071d83bf166c9c947c322b81f9d
+03-codex/screens/01-title.png,Codex 本机测试截图，result-share 使用模拟接口,585,1266,873216,0cc95088fdf1cf66e294719b1fb6eab382614ac55a08ab4dcf3d1d695429871c
+03-codex/screens/02-lobby.png,Codex 本机测试截图，result-share 使用模拟接口,585,1266,844654,14bb3635fe4c7cc4bb20d9eaf29cffc91f9f8349acf191bc767e204758e0abb5
+03-codex/screens/03-after-clockin.png,Codex 本机测试截图，result-share 使用模拟接口,585,1266,513617,67a749d4dad3b3e187da4364a73ecf54f11bffb584405b570fe29fab786168bc
+03-codex/screens/03-clockin-choice.png,Codex 本机测试截图，result-share 使用模拟接口,585,1266,565337,471a55b05e4ee83b378518aa6af6d0093988539f6d2de0aa527a48e35c9b1fec
+03-codex/screens/04-brief.png,Codex 本机测试截图，result-share 使用模拟接口,585,1266,465052,38439a7bbb6fdb606c5e46a66f9bd7da4c63b689914360e38b5342fc1f462abd
+03-codex/screens/05-map.png,Codex 本机测试截图，result-share 使用模拟接口,585,1266,197511,303cb8a7c475ad6bbcb105b2b1767a8070e3ae4c39d7b9e95ea7b17999adaa69
+03-codex/screens/06-armor.png,Codex 本机测试截图，result-share 使用模拟接口,585,1266,464246,889e397d6d93ab75546615e304472c200c693fde22e3d81ecb02d042d1d0fedb
+03-codex/screens/07-hammer.png,Codex 本机测试截图，result-share 使用模拟接口,585,1266,458528,74b417a5c1ce7c3399d043b5b1c472fe34beb0210ce706e605a7632540623997
+03-codex/screens/08-hammer-result.png,Codex 本机测试截图，result-share 使用模拟接口,585,1266,483162,069c6fc2acf6ce130121030ef3e7610c39917f54be9a6a3d383016c204f2b945
+03-codex/screens/09-result.png,Codex 本机测试截图，result-share 使用模拟接口,585,1266,342004,5ef691f1c3b21318f70c84e45e7df3be463ddc7787f581eb27f24dad7de70b28
+03-codex/screens/replay-day1-dialog.png,Codex 本机测试截图，result-share 使用模拟接口,585,1266,506071,bd66dd9f7c69d7548468a0be70837763dc7a05efc95657c303b9d968554dbece
+03-codex/screens/replay-day1-result.png,Codex 本机测试截图，result-share 使用模拟接口,585,1266,315102,7170a725dea2facbfe6774f0feda0e13e94dd8daa5b68f824872341ecdefb628
+03-codex/screens/replay-day1-todo.png,Codex 本机测试截图，result-share 使用模拟接口,585,1266,528843,4618fc144bbfcba87873dd0bff25be6abacbabee727243c9f14ff36750e51d5f
+03-codex/screens/replay-day2-dialog.png,Codex 本机测试截图，result-share 使用模拟接口,585,1266,511179,ebf0e5b41b6c31131d98367b2682a0b09fe30a084fbf7a770fc0d5efb3537d2e
+03-codex/screens/replay-day2-result.png,Codex 本机测试截图，result-share 使用模拟接口,585,1266,316223,c22ace33eef9f8a3db29b3ba30fa16d5a83a41989a12cba72b39d7c233083447
+03-codex/screens/replay-day2-todo.png,Codex 本机测试截图，result-share 使用模拟接口,585,1266,532686,6a001a53b14212ada4729ea50bed1f1c9cdc4dccb7e8f2238d99c35508d3fc5c
+03-codex/screens/replay-title.png,Codex 本机测试截图，result-share 使用模拟接口,585,1266,324842,fbb325674a0a12fdfdbf717b6ec59d6a8baa05f29c1d6d84be25a5be60b009a7
+03-codex/screens/result-share.png,Codex 本机测试截图，result-share 使用模拟接口,390,844,204912,a80dea0ca1f6f603c4bbfc9e295fc203429a171e663ad39b0901758d62233665
+03-codex/screens/simulator-result.png,redapp 全屏模拟器实际画面,1240,900,247636,289b873987db52702745c0c70618bcc281d59b1ff050788aefc781215f1aaf7e
+03-codex/screens/simulator-start.png,redapp 全屏模拟器实际画面,1240,900,333026,6fe80156f809a2d83e2a9790b678b6962f4770633b98310527a49047cc3a608e
+03-codex/当前版小工具.zip,阶段可复现产物，以该目录说明为准,,,854015,9989e6a8467e942ed38a44ed271e953028c1eed34b18cc1c9b2048652961d66b
+03-codex/当前版试玩.html,阶段可复现产物，以该目录说明为准,,,1940868,d9b2c07ac62ea72036927e4a2cb91cce9343dca34caed0607d7c157d85748976
