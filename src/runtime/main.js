@@ -289,7 +289,7 @@ const R = 0.38;
       flyIn = null;
       mode = 'play'; game.state.phase = 'lobby'; game.state.startTime = Date.now();
       // 从入口中轴稍靠后的位置正对大堂。
-      showArea('lobby', { x: 0, z: 7.95, yaw: 0 });
+      showArea('lobby', { x: 0, z: 8.5, yaw: 0 });
       ui.setEntering(false);
       ui.setPhase('lobby');
       renderTodo();

@@ -695,7 +695,7 @@ export function build() {
   for (const dy of [0.70, 0.60, 0.50]) k.box('plasticBlack', [NT.x + 0.024, dy, NT.z], [0.003, 0.012, 0.19]);
   for (const sz of [-0.2, 0.2]) k.box('metalDark', [NT.x, 0.11, NT.z + sz], [0.14, 0.11, 0.018]);
   // 今日值班牌：入口西侧的立牌，朝南（进门就能看到）
-  const RS = { x: -2.80, z: 5.00 };
+  const RS = { x: -1.12, z: 4.35 };
   k.rbox('panelDark', [RS.x, 0.98, RS.z], [0.36, 0.98, 0.055], { bevel: 0.02 });
   k.box('metalDark', [RS.x, 0.02, RS.z], [0.42, 0.02, 0.18]);
   qXY(k, 'eCyan', RS.x, 1.90, RS.z + 0.058, 0.60, 0.014, 1);
@@ -734,7 +734,7 @@ export function build() {
     { id: 'window', pos: [0, 1.3, Z1 - 0.15], r: 2.4, label: '落地窗', stand: [0, 7.4] },
     { id: 'case', pos: [6.25, 0.75, -7.0], r: 2.4, label: '银色手提箱', stand: [6.25, -5.85] },
     { id: 'notice', pos: [NT.x, 0.95, NT.z], r: 2.4, label: '电梯口的告示', stand: [NT.x + 1.25, NT.z] },
-    { id: 'roster', pos: [RS.x, 1.45, RS.z + 0.06], r: 2.4, label: '今日值班牌', stand: [RS.x, RS.z + 1.25] },
+    { id: 'roster', pos: [RS.x, 1.90, RS.z + 0.06], r: 2.4, label: '今日值班牌', stand: [RS.x, RS.z + 1.25] },
     { id: 'model', pos: [MD.x, 1.45, MD.z], r: 2.4, label: '全息大厦模型', stand: [MD.x + 0.1, MD.z + 1.2] }
   ];
 
