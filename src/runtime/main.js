@@ -288,8 +288,8 @@ const R = 0.38;
     setTimeout(function () {
       flyIn = null;
       mode = 'play'; game.state.phase = 'lobby'; game.state.startTime = Date.now();
-      // 从入口稍靠后的位置看向前台，让竖屏也能看到左侧的今日值班牌。
-      showArea('lobby', { x: -1.4, z: 7.95, yaw: 14 * Math.PI / 180 });
+      // 从入口中轴稍靠后的位置正对大堂。
+      showArea('lobby', { x: 0, z: 7.95, yaw: 0 });
       ui.setEntering(false);
       ui.setPhase('lobby');
       renderTodo();
