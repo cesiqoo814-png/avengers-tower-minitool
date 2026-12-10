@@ -6,7 +6,6 @@ export const IP = {
   towerEn: 'AVENGERS TOWER',
   butler: 'J.A.R.V.I.S.',
   badge: '员工工牌',
-  searchKeyword: '复仇者大厦今日上班',
   releaseDate: '2026-12-18',
   releaseName: '新片上映'
 };

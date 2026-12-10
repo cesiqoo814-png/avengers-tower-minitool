@@ -428,6 +428,11 @@ em, i, b { font-style: normal; font-weight: inherit; }
 .share { width: 100%; max-width: 420px; padding: 10px 0 10px 12px; border-left: 1px solid var(--c); font-size: 13px; line-height: 1.7; color: var(--dim); -webkit-user-select: text; user-select: text; }
 .result__actions { width: 100%; max-width: 420px; margin-top: 14px; }
 .result__actions .btn { margin-top: 10px; }
+.result__tools { display: flex; }
+.result__tools .btn { flex: 1; letter-spacing: .12em; }
+.result__tools .btn + .btn { margin-left: 10px; }
+.result__actions button:disabled { opacity: .55; cursor: default; }
+.result__actions .status { margin-top: 8px; }
 .screen--fallback { justify-content: center; background: #03070d; pointer-events: auto; }
 .screen--fallback .title__foot { margin-top: 28px; }
 

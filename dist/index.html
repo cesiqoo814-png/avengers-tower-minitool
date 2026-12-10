@@ -151,8 +151,12 @@
     </div>
     <p id="share-text" class="share"></p>
     <div class="result__actions">
-      <button id="save" class="cta cta--s cf" type="button"><span class="cta__zh">保存工牌到相册</span><span class="cta__en">SAVE</span><i class="cta__sweep" aria-hidden="true"></i></button>
-      <button id="post" class="btn cf" type="button">发笔记</button>
+      <button id="invite" class="cta cta--s cf" type="button" disabled><span class="cta__zh">邀请朋友打卡</span><span class="cta__en">INVITE</span><i class="cta__sweep" aria-hidden="true"></i></button>
+      <div class="result__tools">
+        <button id="post" class="btn cf" type="button" disabled>用工牌发笔记</button>
+        <button id="save" class="btn cf" type="button">保存工牌</button>
+      </div>
+      <p id="platform-hint" class="status" hidden></p>
       <button id="again" class="btn btn--ghost" type="button">再上一天班</button>
     </div>
     <p id="result-status" class="status" role="status"></p>

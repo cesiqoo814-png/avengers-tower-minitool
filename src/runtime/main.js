@@ -8,6 +8,7 @@ import { createControls } from './controls.js';
 import { createGame, dateKey, hhmm, daysUntil } from './game.js';
 import { createUI, h } from './ui.js';
 import { drawCard, loadAvatars } from './card.js';
+import { bindResultActions } from './result-actions.js';
 import { createAudio } from './audio.js';
 import { IP, TODO, SPOTS, STATS, EGGS, HEROES, COLLEAGUE_LINES, HAMMER_TEXT, EGG_LINES, ROSTER, DEMO } from './config.js';
 import { buildNav, findPath, approach } from './nav.js';
@@ -42,14 +43,15 @@ const R = 0.38;
   // 声音：全部实时合成（见 audio.js）。浏览器规定要等第一次点按之后才能出声。
   const audio = createAudio();
   loadAvatars();
+  const refreshActions = bindResultActions(ui);
 
   // ---------- 降级路径（无 WebGL） ----------
   function bindFallback() {
     ui.fallback('webgl', function () {
       const now = new Date();
       game.clockIn(now); game.choose('brief', 'diligent'); game.choose('armor', 'calibrate');
-      drawCard(ui.el.card, game.result(now));
-      ui.showResult(shareText(game.result(now)));
+      ui.el.again.hidden = true;
+      showCard(game.result(now));
     });
   }
   let renderer = null;
@@ -214,8 +216,10 @@ const R = 0.38;
   }
 
   // ---------- 流程 ----------
-  function shareText(r) {
-    return '我在' + IP.tower + '上一天班，工牌称号【' + r.title + '】，绩效 ' + r.grade + '。你也来打卡 → 小红书搜索「' + IP.searchKeyword + '」';
+  function showCard(result) {
+    drawCard(ui.el.card, result);
+    ui.showResult('我在' + IP.tower + '下班了。今天的工牌是「' + result.title + '」，绩效 ' + result.grade + '。');
+    refreshActions();
   }
   // 管家开口：字幕框 + 一声提示音
   function say(text, ms, opt, quiet) {
@@ -305,8 +309,7 @@ const R = 0.38;
       const r = game.result(new Date());
       mode = 'result';
       ui.act(null); ui.hint(null);
-      drawCard(ui.el.card, r);
-      ui.showResult(shareText(r));
+      showCard(r);
       audio.ambience('off'); audio.music('result'); audio.sfx('badge');
       ui.fade(false);
       saveProfile(r);
@@ -923,7 +926,7 @@ const R = 0.38;
   });
   canvas.addEventListener('webglcontextlost', function (e) {
     e.preventDefault(); running = false; lostCount++;
-    if (lostCount > 2) { ui.fallback('context', function () { drawCard(ui.el.card, game.result(new Date())); ui.showResult(shareText(game.result(new Date()))); }); }
+    if (lostCount > 2) { ui.fallback('context', function () { ui.el.again.hidden = true; showCard(game.result(new Date())); }); }
   });
   canvas.addEventListener('webglcontextrestored', function () {
     if (lostCount > 2) return;
@@ -960,48 +963,9 @@ const R = 0.38;
   let attendanceDays = 0;
   let profileWrite = Promise.resolve();
 
-  // ---------- 分享 ----------
-  async function cardDataUrl() { return ui.el.card.toDataURL('image/png'); }
-  async function cardFilePath() {
-    const mt = window.xhs && window.xhs.miniTool;
-    const url = await cardDataUrl();
-    if (mt && typeof mt.writeTempFile === 'function') {
-      try { const w = await mt.writeTempFile({ data: url }); if (w && w.filePath) return w.filePath; } catch (e) { /* 退回 data URI */ }
-    }
-    return url;
-  }
-  async function saveCard() {
-    const mt = window.xhs && window.xhs.miniTool;
-    if (mt && typeof mt.saveImageToPhotosAlbum === 'function') {
-      try { await mt.saveImageToPhotosAlbum({ filePath: await cardFilePath() }); ui.resultStatus('已保存到相册。'); }
-      catch (e) { ui.resultStatus('保存失败：可能未授权相册权限，或你取消了保存。'); }
-      return;
-    }
-    if (window.xhs) { ui.resultStatus('当前客户端版本不支持保存图片，请长按工牌图片保存。'); return; }
-    const a = document.createElement('a');
-    a.href = await cardDataUrl(); a.download = 'avengers-badge.png';
-    document.body.appendChild(a); a.click(); a.remove();
-    ui.resultStatus('已触发下载（浏览器演示环境）。');
-  }
-  async function postNote() {
-    const mt = window.xhs && window.xhs.miniTool;
-    if (!mt || typeof mt.postNote !== 'function') { ui.resultStatus('当前环境不支持直接发笔记，请先保存图片后手动发布。'); return; }
-    try {
-      await mt.postNote({
-        title: '我在' + IP.tower + '上班的一天',
-        content: shareText(game.result(game.state.clockOut || new Date())),
-        pageType: 'photo_publish',
-        mediaInfo: { image_resources: [{ url: await cardFilePath() }] }
-      });
-      ui.resultStatus('已唤起发布页，编辑后发布即可。');
-    } catch (e) { ui.resultStatus('没有唤起发布页，可能被取消或客户端版本过低。'); }
-  }
-
   // ---------- 启动 ----------
   ui.el.start.addEventListener('click', enterLobby);
   ui.el.leave.addEventListener('click', leaveWork);
-  ui.el.save.addEventListener('click', saveCard);
-  ui.el.post.addEventListener('click', postNote);
   ui.el.again.addEventListener('click', resetDay);
   ui.el.navBtn.addEventListener('click', function () {
     if (ui.mapOpen()) { ui.closeMap(); return; }
@@ -1078,8 +1042,7 @@ const R = 0.38;
         ['logo', 'arms', 'bike', 'reactor', 'shield', 'fridge', 'pager', 'tesseract', 'colleague', 'window'].forEach(function (e) { game.addEgg(e); });
         const res = game.result(now);
         if (heroId) { const h = HEROES.find(function (x) { return x.id === heroId; }); if (h) { res.hero = h; res.title = h.name + '型 · ' + h.title; } }
-        drawCard(ui.el.card, res);
-        ui.showResult(shareText(res));
+        showCard(res);
         return res.title;
       },
       // 调试：打开导航面板

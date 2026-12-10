@@ -25,7 +25,7 @@ export function createUI() {
     map: $('map'), mapClose: $('map-close'), floorList: $('floor-list'), minimap: $('minimap'), eggList: $('egg-list'), eggCount: $('egg-count'),
     dailyList: $('daily-list'), dailyCount: $('daily-count'), achList: $('ach-list'), achCount: $('ach-count'), statBars: $('stat-bars'),
     toast: $('toast'), sheet: $('sheet'), sheetBody: $('sheet-body'),
-    result: $('result'), card: $('card'), share: $('share-text'), save: $('save'), post: $('post'),
+    result: $('result'), card: $('card'), share: $('share-text'), invite: $('invite'), platformHint: $('platform-hint'), save: $('save'), post: $('post'),
     again: $('again'), resultStatus: $('result-status'),
     fallback: $('fallback'), fallbackDesc: $('fallback-desc'), fallbackCard: $('fallback-card'),
     fade: $('fade'), fadeText: $('fade-text'), stats: $('stats'),

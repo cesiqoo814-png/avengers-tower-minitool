@@ -332,7 +332,7 @@ export function drawCard(canvas, r) {
   const FY = H - 56;
   g.fillStyle = 'rgba(255,255,255,0.14)'; g.fillRect(M, FY - 40, W - M * 2, 2);
   g.fillStyle = 'rgba(234,246,255,0.7)'; g.font = '24px ' + FONT;
-  g.fillText('小红书搜索「' + IP.searchKeyword + '」', M, FY);
+  g.fillText(r.id, M, FY);
   // 条码
   let bx = W - M - 36 * 7;
   g.fillStyle = 'rgba(234,246,255,0.85)';
