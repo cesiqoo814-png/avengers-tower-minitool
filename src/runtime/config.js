@@ -6,7 +6,6 @@ export const IP = {
   towerEn: 'AVENGERS TOWER',
   butler: 'J.A.R.V.I.S.',
   badge: '员工工牌',
-  searchKeyword: '复仇者大厦今日上班',
   releaseDate: '2026-12-18',
   releaseName: '新片上映'
 };
@@ -116,12 +115,12 @@ export const SPOTS = {
     ]
   },
   bar: {
-    area: 'lounge', target: 'bar', main: false, title: '吧台', repeat: true,
-    q: '吧台没人。酒瓶在发光。',
+    area: 'lounge', target: 'bar', main: false, title: '无酒精特调吧台', repeat: true,
+    q: '这里的特调都不含酒精。冰桶刚补满，今天想喝点什么？',
     options: [
-      { id: 'special', label: '来一杯招牌特调', fx: { social: 2, grit: 1 }, log: '喝了特调', reply: '杯沿有蓝色火焰。味道比想象中温和。' },
-      { id: 'soda', label: '只要一杯气泡水', fx: { vigor: 2 }, log: '气泡水', reply: '气泡水。健康，但有点无聊。' },
-      { id: 'mix', label: '给同事调一杯，再给自己一杯', fx: { social: 3 }, log: '调酒', reply: '你的调酒技术意外地不错。' }
+      { id: 'special', label: '尝尝青柠特调', fx: { social: 2, grit: 1 }, log: '喝了青柠特调', reply: '青柠碰上碎冰，第一口就醒神了。' },
+      { id: 'soda', label: '来杯冰镇气泡水', fx: { vigor: 2 }, log: '气泡水', reply: '气泡噼啪作响。索尔凑过来问，是谁在杯子里打雷？' },
+      { id: 'mix', label: '给同事和自己各调一杯果饮', fx: { social: 3 }, log: '调了两杯果饮', reply: '你刚插好薄荷叶，同事已经端走了一杯。' }
     ]
   },
   kitchen: {
@@ -170,7 +169,24 @@ export const EGGS = {
   shield:    { name: '圆盾', area: 'lounge', hint: '茶几上靠着的圆盾' },
   fridge:    { name: '冰箱贴', area: 'lounge', hint: '厨房冰箱上的便利贴' },
   pager:     { name: '传呼机', area: 'lounge', hint: '吧台角落那台老式传呼机' },
-  tesseract: { name: '宇宙魔方', area: 'lounge', hint: '沙发区书架上的蓝色方块' }
+  tesseract: { name: '宇宙魔方', area: 'lounge', hint: '沙发区书架上的蓝色方块' },
+  // 成员们留下的东西：都是普通物件，靠这里的名字和 EGG_LINES 里管家的一句话点出是谁的
+  bag:        { name: '漏沙的沙袋', area: 'lounge', hint: '休息区南侧的训练角' },
+  gramophone: { name: '老式留声机', area: 'lounge', hint: '休息区西墙的矮柜上' },
+  darts:      { name: '飞镖盘和弓', area: 'lounge', hint: '休息区东墙，电梯北边' },
+  dent:       { name: '地板上的坑', area: 'lounge', hint: '吧台前面围着锥桶的地方' },
+  takeout:    { name: '外卖纸袋', area: 'lounge', hint: '厨房台面上' },
+  yoga:       { name: '冥想角', area: 'lounge', hint: '南窗边的垫子和茶盘' },
+  mug:        { name: '大号饮料杯', area: 'lounge', hint: '吧台上最大的那只杯子' },
+  shoes:      { name: '一双旧舞鞋', area: 'lounge', hint: '书架侧面的挂钩' },
+  pad:        { name: '窗外的停机坪', area: 'lounge', hint: '隔着南侧落地窗往外看' },
+  case:       { name: '银色手提箱', area: 'lobby', hint: '大堂北侧东边的长凳上' },
+  notice:     { name: '电梯口的告示', area: 'lobby', hint: '大堂电梯厅两扇门之间' },
+  roster:     { name: '今日值班牌', area: 'lobby', hint: '大堂入口西侧的立牌' },
+  model:      { name: '全息大厦模型', area: 'lobby', hint: '大堂入口东侧的展示台' },
+  ext:        { name: '灭火器', area: 'workshop', hint: '工坊右边那台机械臂脚下' },
+  orbs:       { name: '两团全息球', area: 'workshop', hint: '工坊电梯出来左前方的展示台' },
+  arrows:     { name: '箭头试制盘', area: 'workshop', hint: '工坊西墙的工作台上' }
 };
 
 // 成就：test 在 game.js 里按状态判定
@@ -196,7 +212,7 @@ export const COLLEAGUE_LINES = {
   colleagueA: ['欢迎入职。工牌别弄丢，补办要等三个工作日。', '今天别惹博士生气，伽马读数一高我就得跑。'],
   colleagueB: ['听说你是新来的？简报台在环形前台中间。', '锤子的事……我劝你别试。真的。'],
   tech: ['工坊的规矩：别乱碰机械臂，除非你戴了护目镜。', '展示柜里那七套，每一套都有自己的脾气。'],
-  colleagueC: ['顶层视野最好。吧台随便喝，记在部门账上。', '那把锤子放了很久了，没人敢动。']
+  colleagueC: ['顶层视野最好。吧台的青柠特调记在部门账上。', '那把锤子放了很久了，没人敢动。']
 };
 
 export const HAMMER_TEXT = {
@@ -216,7 +232,28 @@ export const EGG_LINES = {
   shield: '盾面上有一道旧划痕。没人愿意提。',
   fridge: '便利贴上写着：谁再偷吃我的酸奶，后果自负。',
   pager: '传呼机上只有一行字：呼叫中。',
-  tesseract: '方块里封着一团蓝色的光。最好别碰。'
+  tesseract: '方块里封着一团蓝色的光。最好别碰。',
+  bag: '沙袋又裂了，这是本月第十一个。队长说老式的更耐打，采购部不这么看。',
+  gramophone: '唱片是四十年代的。队长每周三晚上来听，听完自己把唱针擦一遍。',
+  darts: '三镖全在靶心，间距不到一厘米。巴顿特工说那天他状态一般。',
+  dent: '地板维修排在下周。斯塔克先生批注：先别修，留着当纪念。',
+  takeout: '街角那家烤肉卷饼。上次大战打完，全队在那儿坐了一个钟头，谁也没说话。',
+  yoga: '班纳博士的冥想角。心率监测显示平稳，路过请放轻脚步。',
+  mug: '这只杯子能装三升。索尔说在他老家这算小杯。',
+  shoes: '一双旧舞鞋，鞋尖磨得发亮。罗曼诺夫特工没解释过，也没人敢问。',
+  pad: '停机坪已清空。通道上那几道环是卸甲用的，斯塔克先生嫌站着脱太慢。',
+  case: '登记为「贵重物品，请勿离手」。上一次有人离手，整栋楼找了它一整天。',
+  notice: '告示：体重超过限载的同事请走楼梯。全楼只有一位需要看这块牌子，他不太高兴。',
+  model: '大厦的全息模型。楼顶那排字母如今只剩一个 A，后来就干脆不补了。',
+  ext: '灭火器归这台机械臂保管。它用得很勤，大多数时候并没有着火。',
+  orbs: '琥珀色那团是我。蓝色那团还没取名，斯塔克先生和博士都说先别接电。',
+  arrows: '爆破、抓钩、电磁，还有一支只写着「回旋，别问」。巴顿特工的订单从不重样。'
+};
+
+// 值班牌：点开是一页清单（每行一位），不走播报条
+export const ROSTER = {
+  title: '今日值班牌',
+  text: '斯塔克先生：工坊，已连续四十小时没合眼\n队长：晨跑未归，已经套了你三圈\n罗曼诺夫特工：外勤，归期保密\n巴顿特工：在通风管道里，别问\n班纳博士：实验室，请勿高声\n索尔：不在地球，快递请代收'
 };
 
 export const DEMO = { showStats: true };

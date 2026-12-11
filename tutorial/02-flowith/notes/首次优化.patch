@@ -1,0 +1,1956 @@
+diff --git a/HANDOFF.md b/HANDOFF.md
+index 72279a0..a40b97c 100644
+--- a/HANDOFF.md
++++ b/HANDOFF.md
+@@ -10,7 +10,10 @@ node build.mjs                 # esbuild 打包 → dist/
+ python3 -m http.server 8765 --directory dist    # 本地预览
+ node tools/shot.mjs views      # 三个区域 15 个机位出图 → debug/
+ node tools/shot.mjs flow       # 全流程冒烟：打卡 → 简报 → 跨楼层去工坊 → 战甲 → 举锤 → 工牌
+-node src/bake/bake.mjs lobby   # 改了 shared/*.js 的几何或灯光后必须重烘焙（workshop / lounge 同理）
++node tools/shot.mjs replay     # 第二天冒烟：工牌 → 再上一天班 → 重新打卡并做选择
++node tools/dbg-title.mjs 0.62,2.5   # 首屏按指定环绕角出图（HIDE_UI=1 只看天空和大厦）
++node src/bake/bake.mjs lobby   # 改了 shared/*.js 的几何或灯光后必须重烘焙（workshop / lounge 同理，约 2–3 分钟一层，可三层并行）
++node tools/make-preview.mjs    # 生成 preview/index.html：单文件离线预览版（加 --publish 发到 here.now 拿公网链接）
+ node tools/kit-check.mjs && node tools/lathe-check.mjs   # 几何工具箱自检
+ ```
+ 
+@@ -35,7 +38,10 @@ node $S/audit_artifact.mjs ./dist
+ 
+ 纯离线包，`index.html` 在 zip 根；白名单只有 html/css/js/png/jpg/gif/webp/svg/woff/json（**不能放 .glb/.gltf/.bin**）；禁联网、WASM、module 脚本、内联脚本、`eval`/`new Function`、Worker、剪贴板、定位、传感器、`window.open`、外链；JS 目标 ES2017 / Chrome 61。
+ WebGL 预算：DPR ≤ 1.5、像素 ≤ 200 万、纹理 ≤ 2048、显存 ≤ 64MiB、draw call ≤ 100、三角形 ≤ 100k、目标 30 FPS、动态降档、页面隐藏暂停、context lost 处理、非 WebGL 兜底。顶部避让 `--chrome-top: 76px` 与安全区取大值。
+-当前实测：bundle 714KB，zip 389KB，draw call 36–41，三角形 29–43k。
++当前实测（第二轮优化后，最高档含辉光通道）：bundle 729KB，zip 574KB（多出来的是三层的地面光照贴图），draw call 31–68，三角形 27–67k。
++
++出图 / 调试参数：`?q=0..3` 锁定画质档位（3 = 最高，含辉光）、`?glow=0` 关辉光、`?stats=1` 显示帧率读数（`?debug=1` 时自动显示）。
++无头环境没有 GPU，`tools/shot.mjs` 默认会自动降到最低档；要看最高档画面用 `Q=3 node tools/shot.mjs views`。
+ 
+ ## 已完成
+ 
+@@ -46,12 +52,44 @@ WebGL 预算：DPR ≤ 1.5、像素 ≤ 200 万、纹理 ≤ 2048、显存 ≤ 6
+ - 室内三个场景按电影名场面重做：环形前台大堂、战甲工坊（展示舱 / 诊断台 / 机械臂 / 反应堆）、顶层休息区（吧台 / 厨房 / 沙发 / 举锤）。
+ - 官方 A 字标：外立面、大堂北墙、工牌抬头共用同一份矢量。
+ 
++## 第二轮优化（接手后做的）
++
++**修掉的 bug**
++- 「再上一天班」之后一做选择就抛异常卡死：`resetDay` 手抄了一份过期的初始状态（漏了 stats / picks / logs），现在统一走 `game.reset()`，动态部件（锤子、战甲）也一并复位。
++- 打卡时间永远记不上（工牌显示 `--:--`）：`choose('clockin')` 先把任务置真，`clockIn()` 见到已完成就直接返回了。
++- 每次换层都新建一张环境立方体贴图且从不释放（显存泄漏 + 换层卡顿）：现在每层只抓一次并缓存，上下文恢复时重抓。
++- 提示文案常驻结果页、打卡动画被弹层挡住、光标标签被屏幕边缘切掉。
++
++**界面**
++- 待办面板默认收成一行「下一件事」，点文字直接带路，点右侧计数展开完整清单；全部做完后这一行变成「下班打卡」入口。原来面板占掉小屏四成画面。
++- 提示条移到面板下方、不再压在画面中央；远处的日常 / 彩蛋光标只留一个点，走近才出标签。
++- 换层黑场上显示「电梯运行中 · 目标楼层」，新楼层先在黑场里画一帧再淡入。
++- 帧率读数默认不显示（`?stats=1` / `?debug=1` 打开）。
++
++**画面**
++- 地面光照贴图（`bake.mjs` 第 1.8 步）：地面单独按每米 16 像素烤一张贴图（直射全分辨率、间接低分辨率多采样），以 PNG data URI 存在 `baked-*.js` 的 `lm` 字段里。地面现在有家具投影和窗框切出来的夕阳光斑。贴地（y < 3.5cm）且朝上的表面用贴图，其余继续用顶点烘焙；解码失败自动退回顶点烘焙。每层可用 `export const LIGHTMAP = { ppm, ppmIndirect, samples }` 调，`LIGHTMAP = null` 关掉。
++- 盒投影反射：环境立方体贴图按房间包围盒（各层的 `ROOM`）做视差校正，抛光地面里的灯环、标志落在正确位置；环境贴图抓两遍，地面里能看到「带反光的地面」。
++- 辉光（`runtime/post.js`）：主画面仍直接画进默认帧缓冲，另用 1/4 分辨率 RT 画「发光体 + 黑色遮挡体」，阈值 + 两级模糊后叠加回去。遮挡体是每层合并出来的一个网格（丢掉小于 0.01㎡ 的碎三角形）。只在最高档开，掉帧先关它。
++- 首屏天空重写：冷暖分明的黄昏渐变、三层尺度的云（带朝阳面 / 背光面）、早星、日晕、与地面雾色衔接的地平线。
++- 工坊单独提高曝光（`main.js` 的 `AREAS[*].exposure`），不用重烘。休息区地板独立成 `woodFloor` 材质，用新的拼条木地板贴图。
++- 瓷砖的细节凹凸调到很小：原来地面那一滩滩「云斑」是法线扰动把灯环的倒影搅碎了，不是脏。
++- 烘焙采样从 22×22 提到 30×30（`BAKE_M` 环境变量可调）。
++
++**性能**
++- 三层场景按需构建：首屏只等大堂，其余两层在首屏空闲时补建。
++- 画质档位 4 档（最高档 = 辉光），低于 15 帧直接降两档；降档后连续 9 秒 50 帧以上会试着升回一档（最多两次）。
++- 光标 / 提示只在状态变化时写 DOM（原来每帧每个光标改 5 次 class / style）。
++
++**预览链接**：`node build.mjs && node tools/make-preview.mjs --publish` 把 `dist/` 原样发到 here.now（匿名、免账号，24 小时过期；认领后永久）。认领链接和 token 记在 `preview/published.json`（已在 .gitignore 里），带上 `HERENOW_SLUG` / `HERENOW_CLAIM_TOKEN` 可以更新同一个站点，`HERENOW_API_KEY` 可以直接发到自己账号下。
++
+ ## 待办与已知问题
+ 
+ 1. **真机未实测**：iOS / Android 8.1、横屏、容器端能力（保存工牌到相册、发笔记）都没验。无头环境是软件渲染，24–33 FPS 且自动降到最低档，真机帧率要实测。
+-2. **室内精度**：程序化几何 + 构建期烘焙光照，没有实时阴影和泛光，到不了参考站那种实时 PBR 的水平。
+-3. **工坊 / 休息区偏暗**：已加烘焙补光底数（`makeEnv({ ambient })`）并修好顶面，但整体仍是氛围感而非明亮写实。
+-4. **首屏天空与城市偏风格化**，离电影剧照还有差距。
++2. **室内精度**：已补上地面光照贴图、盒投影反射和辉光；墙面 / 家具仍是顶点烘焙，动态物体（锤子、机械臂）没有投影。
++3. **工坊偏暗**：已单独提高曝光，整体仍偏氛围感；想更亮可以继续调 `AREAS.workshop.exposure` 或加点光源后重烘。
++4. **首屏城市仍偏风格化**（天空已重写）：楼体只有方盒子 + 程序化窗格。
++7. **辉光 / 光照贴图没在真机上验过**：辉光只在最高档开、掉帧自动关；光照贴图用的是 data URI 图片，万一容器的 CSP 拦 `data:` 图片会自动退回顶点烘焙（看起来就是第一轮的效果）。zip 从 389KB 涨到 574KB，如果平台有包体上限，把 `LIGHTMAP.ppm` 从 16 降到 12 能省掉近一半。
++8. **没有声音**：平台不禁 WebAudio，可以用合成音做脚步 / 提示音，但无头环境没法验听感，没做。
+ 5. **英雄徽记是几何图形**，没有用各英雄的官方徽记。
+ 6. 举锤彩蛋目前只要动了锤子就记 `eggs.hammer`，成功举起是否要单独区分，看后续设计。
+ 
+diff --git a/package.json b/package.json
+index 1664295..7610dd6 100644
+--- a/package.json
++++ b/package.json
+@@ -17,4 +17,4 @@
+   },
+   "type": "module",
+   "private": true
+-}
+\ No newline at end of file
++}
+diff --git a/src/bake/bake.mjs b/src/bake/bake.mjs
+index bbcbd19..e7c0d81 100644
+--- a/src/bake/bake.mjs
++++ b/src/bake/bake.mjs
+@@ -12,7 +12,7 @@ const mod = await import('../shared/' + AREA + '.js');
+ const MATS = mod.MATS, ENV = mod.ENV, build = mod.build;
+ if (!MATS || !ENV || !build) { console.error('区域模块缺少 MATS / ENV / build'); process.exit(1); }
+ 
+-const M = 22;                 // 每顶点 22x22 = 484 条半球采样
++const M = +(process.env.BAKE_M || 30);   // 每顶点 MxM 条半球采样（原来 22；30 时噪点明显更少，三层各多烤二十来秒）
+ const K = M * M;
+ const SUN_SAMPLES = 6;
+ const MAXB = 8;               // 编码上限
+@@ -74,7 +74,7 @@ geo.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
+ const bvh = new MeshBVH(geo, { maxLeafTris: 6 });
+ 
+ const ray = new THREE.Ray();
+-const hitOut = { ia: 0, ib: 0, ic: 0, u: 0, v: 0, w: 0, mat: '', dist: 0 };
++const hitOut = { ia: 0, ib: 0, ic: 0, u: 0, v: 0, w: 0, mat: '', dist: 0, back: false };
+ function trace(ox, oy, oz, dx, dy, dz) {
+   ray.origin.set(ox, oy, oz); ray.direction.set(dx, dy, dz);
+   const h = bvh.raycastFirst(ray, THREE.DoubleSide);
+@@ -107,6 +107,8 @@ function trace(ox, oy, oz, dx, dy, dz) {
+   hitOut.ia = ia; hitOut.ib = ib; hitOut.ic = ic;
+   hitOut.u = u; hitOut.v = v; hitOut.w = w;
+   hitOut.mat = gMat[ia]; hitOut.dist = h.distance;
++  // 打到的是背面（射线方向与面法线同向）：说明起点在某个封闭物体里面
++  hitOut.back = !!(h.face && h.face.normal && (h.face.normal.x * dx + h.face.normal.y * dy + h.face.normal.z * dz) > 0);
+   return hitOut;
+ }
+ 
+@@ -240,6 +242,157 @@ for (const pk of bakeParts) {
+   for (let i = 0; i < n; i++) { const g = map[i] * 3; final[g] = cur[i * 3]; final[g + 1] = cur[i * 3 + 1]; final[g + 2] = cur[i * 3 + 2]; }
+ }
+ 
++// 1.8) 地面光照贴图：顶点色的分辨率撑不起地面上的影子（家具投影、窗框切出来的夕阳光斑），
++// 所以地面单独按「每米 PPM 个像素」烤一张贴图。直射（太阳 + 点光源）按全分辨率算，保证影子边缘清楚；
++// 间接光（天空 + 发光面 + 反弹）变化慢、噪点多，按低分辨率多采样再放大。
++// 落在家具 / 墙体内部的像素没有意义，用周围有效像素向内填充，避免双线性采样把黑边带出来。
++const LMCFG = mod.LIGHTMAP === undefined ? {} : mod.LIGHTMAP;
++let lmInfo = null;
++if (LMCFG && mod.ROOM) {
++  const tL = Date.now();
++  const RM = mod.ROOM, PPM = LMCFG.ppm || 16, PPI = LMCFG.ppmIndirect || 4, LY = 0.045, LM_MAX = 4;
++  const W = Math.round((RM.x1 - RM.x0) * PPM), H = Math.round((RM.z1 - RM.z0) * PPM);
++  const WI = Math.round((RM.x1 - RM.x0) * PPI), HI = Math.round((RM.z1 - RM.z0) * PPI);
++  const rl = mulberry32(90210);
++  const PROBE = [[0, 1, 0]];
++  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; PROBE.push([Math.cos(a) * 0.6, 0.8, Math.sin(a) * 0.6]); }
++  // 起点是否在物体内部：9 条探测射线里多数打到背面
++  function inside(x, z) {
++    let back = 0;
++    for (const d of PROBE) { const h = trace(x, LY, z, d[0], d[1], d[2]); if (h && h.back) back++; }
++    return back >= 5;
++  }
++  // 向内填充无效像素
++  function dilate(buf, ok, w, h, rounds) {
++    for (let r = 0; r < rounds; r++) {
++      const nb = buf.slice(), nok = ok.slice();
++      let left = 0;
++      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
++        const q = j * w + i;
++        if (ok[q]) continue;
++        let s0 = 0, s1 = 0, s2 = 0, c = 0;
++        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
++          const ii = i + di, jj = j + dj;
++          if (ii < 0 || jj < 0 || ii >= w || jj >= h) continue;
++          const t = jj * w + ii;
++          if (!ok[t]) continue;
++          s0 += buf[t * 3]; s1 += buf[t * 3 + 1]; s2 += buf[t * 3 + 2]; c++;
++        }
++        if (c) { nb[q * 3] = s0 / c; nb[q * 3 + 1] = s1 / c; nb[q * 3 + 2] = s2 / c; nok[q] = 1; } else left++;
++      }
++      buf.set(nb); ok.set(nok);
++      if (!left) break;
++    }
++  }
++  function blur3(buf, w, h) {
++    const out = new Float32Array(buf.length);
++    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) for (let c = 0; c < 3; c++) {
++      let s = 0, ws = 0;
++      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
++        const ii = Math.min(w - 1, Math.max(0, i + di)), jj = Math.min(h - 1, Math.max(0, j + dj));
++        const wt = (di ? 1 : 2) * (dj ? 1 : 2);
++        s += buf[(jj * w + ii) * 3 + c] * wt; ws += wt;
++      }
++      out[(j * w + i) * 3 + c] = s / ws;
++    }
++    return out;
++  }
++
++  // --- 直射：全分辨率 ---
++  // 太阳和点光源分开存：太阳的影子要锐，点光源（多被灯罩半遮）噪点大，要多模糊几遍
++  const dirL = new Float32Array(W * H * 3), ptL = new Float32Array(W * H * 3), okD = new Uint8Array(W * H);
++  const SUN_S = 24, PL_S = 8;
++  for (let j = 0; j < H; j++) {
++    for (let i = 0; i < W; i++) {
++      const x = RM.x0 + (i + 0.5) / PPM, z = RM.z0 + (j + 0.5) / PPM, q = (j * W + i) * 3;
++      if (inside(x, z)) continue;
++      okD[j * W + i] = 1;
++      if (SUN && SUN.dir[1] > 0) {
++        let lit = 0;
++        for (let sI = 0; sI < SUN_S; sI++) {
++          const dx = SUN.dir[0] + (rl() - 0.5) * 0.03, dy = SUN.dir[1] + (rl() - 0.5) * 0.03, dz = SUN.dir[2] + (rl() - 0.5) * 0.03;
++          if (!trace(x, LY, z, dx, dy, dz)) lit++;
++        }
++        const k = SUN.strength * SUN.dir[1] * (lit / SUN_S);
++        dirL[q] += SUN.color[0] * k; dirL[q + 1] += SUN.color[1] * k; dirL[q + 2] += SUN.color[2] * k;
++      }
++      for (const L of scene.pointLights) {
++        const ddx = L.pos[0] - x, ddy = L.pos[1] - LY, ddz = L.pos[2] - z;
++        const d0 = Math.hypot(ddx, ddy, ddz);
++        if (ddy <= 0 || L.power * (ddy / d0) / Math.max(d0 * d0, 0.3) < 0.004) continue;
++        let acc = 0;
++        for (let sI = 0; sI < PL_S; sI++) {
++          let dx = ddx + (rl() - 0.5) * 2 * L.r, dy = ddy + (rl() - 0.5) * 2 * L.r, dz = ddz + (rl() - 0.5) * 2 * L.r;
++          const d = Math.hypot(dx, dy, dz);
++          dx /= d; dy /= d; dz /= d;
++          if (dy <= 0) continue;
++          if (!trace(x, LY, z, dx, dy, dz)) acc += dy / Math.max(d * d, 0.3);
++        }
++        const k = L.power * (acc / PL_S);
++        ptL[q] += L.color[0] * k; ptL[q + 1] += L.color[1] * k; ptL[q + 2] += L.color[2] * k;
++      }
++    }
++    if (j % 48 === 0) console.error('lightmap direct ' + AREA, j + '/' + H, ((Date.now() - tL) / 1000).toFixed(1) + 's');
++  }
++  dilate(ptL, okD.slice(), W, H, 12);
++  dilate(dirL, okD, W, H, 12);
++  const sunS = blur3(blur3(dirL, W, H), W, H), ptS = blur3(blur3(blur3(blur3(ptL, W, H), W, H), W, H), W, H);
++  const dirS = new Float32Array(W * H * 3);
++  for (let i = 0; i < dirS.length; i++) dirS[i] = sunS[i] + ptS[i];
++
++  // --- 间接：低分辨率，多采样 ---
++  const MI = LMCFG.samples || 42, KI = MI * MI;
++  let indL = new Float32Array(WI * HI * 3);
++  const okI = new Uint8Array(WI * HI);
++  for (let j = 0; j < HI; j++) {
++    for (let i = 0; i < WI; i++) {
++      const x = RM.x0 + (i + 0.5) / PPI, z = RM.z0 + (j + 0.5) / PPI, q = (j * WI + i) * 3;
++      if (inside(x, z)) continue;
++      okI[j * WI + i] = 1;
++      const acc = [0, 0, 0];
++      for (let a = 0; a < MI; a++) for (let b = 0; b < MI; b++) {
++        const r1 = (a + rl()) / MI, r2 = (b + rl()) / MI;
++        const phi = 2 * Math.PI * r1, ct = Math.sqrt(1 - r2), st = Math.sqrt(r2);
++        const dx = st * Math.cos(phi), dy = ct, dz = st * Math.sin(phi);
++        const h = trace(x, LY, z, dx, dy, dz);
++        if (!h) { const L = ENV.sky([dx, dy, dz]); acc[0] += L[0]; acc[1] += L[1]; acc[2] += L[2]; continue; }
++        const m = MATS[h.mat];
++        if (m.emissive) {
++          acc[0] += Math.min(m.emissive[0] * m.power, MAX_RAY_L); acc[1] += Math.min(m.emissive[1] * m.power, MAX_RAY_L); acc[2] += Math.min(m.emissive[2] * m.power, MAX_RAY_L);
++          continue;
++        }
++        const al = m.albedo, ia = h.ia * 3, ib = h.ib * 3, ic = h.ic * 3;
++        for (let c = 0; c < 3; c++) {
++          const dl = direct[ia + c] * h.u + direct[ib + c] * h.v + direct[ic + c] * h.w;
++          const i1 = ind1[ia + c] * h.u + ind1[ib + c] * h.v + ind1[ic + c] * h.w;
++          acc[c] += Math.min(al[c] * INV_PI * (dl + i1), MAX_RAY_L);
++        }
++      }
++      indL[q] = acc[0] / KI + AMBIENT; indL[q + 1] = acc[1] / KI + AMBIENT; indL[q + 2] = acc[2] / KI + AMBIENT;
++    }
++    if (j % 24 === 0) console.error('lightmap indirect ' + AREA, j + '/' + HI, ((Date.now() - tL) / 1000).toFixed(1) + 's');
++  }
++  dilate(indL, okI, WI, HI, 8);
++  indL = blur3(blur3(indL, WI, HI), WI, HI);
++
++  // --- 合成 + 编码（开方编码；不加抖动，否则 PNG 压不动，暗部条带交给运行时的胶片颗粒去打散） ---
++  const rgb = Buffer.alloc(W * H * 3);
++  let lmSum = 0, lmMax = 0;
++  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
++    const fx = Math.min(WI - 1, Math.max(0, (i + 0.5) / PPM * PPI - 0.5)), fz = Math.min(HI - 1, Math.max(0, (j + 0.5) / PPM * PPI - 0.5));
++    const i0 = Math.floor(fx), j0 = Math.floor(fz), i1 = Math.min(WI - 1, i0 + 1), j1 = Math.min(HI - 1, j0 + 1), tx = fx - i0, tz = fz - j0;
++    for (let c = 0; c < 3; c++) {
++      const ind = (indL[(j0 * WI + i0) * 3 + c] * (1 - tx) + indL[(j0 * WI + i1) * 3 + c] * tx) * (1 - tz) +
++        (indL[(j1 * WI + i0) * 3 + c] * (1 - tx) + indL[(j1 * WI + i1) * 3 + c] * tx) * tz;
++      const val = Math.min(LM_MAX, Math.max(0, dirS[(j * W + i) * 3 + c] + ind));
++      lmSum += val; lmMax = Math.max(lmMax, val);
++      rgb[(j * W + i) * 3 + c] = Math.min(255, Math.max(0, Math.round(255 * Math.sqrt(val / LM_MAX))));
++    }
++  }
++  lmInfo = { w: W, h: H, rect: [RM.x0, RM.z0, RM.x1, RM.z1], scale: LM_MAX, y: 0.035, rgb: rgb };
++  console.error('lightmap ' + AREA, W + 'x' + H, 'mean', (lmSum / (W * H * 3)).toFixed(3), 'max', lmMax.toFixed(2), ((Date.now() - tL) / 1000).toFixed(1) + 's');
++}
++
+ // 2) 编码输出
+ const counts = {};
+ const chunks = [];
+@@ -266,8 +419,6 @@ let off = 0;
+ for (const c of chunks) { all.set(c, off); off += c.length; }
+ mkdirSync(new URL('../generated/', import.meta.url), { recursive: true });
+ const b64 = Buffer.from(all).toString('base64');
+-writeFileSync(new URL('../generated/baked-' + AREA + '.js', import.meta.url),
+-  'window.__BAKED_' + AREA.toUpperCase() + '=' + JSON.stringify({ scale: MAXB, counts: counts, data: b64 }) + ';\n');
+ 
+ // 3) 调试图：地面烘焙亮度俯视图（区域提供 DEBUG_FLOOR 时才画）
+ function png(w, h, rgb) {
+@@ -281,9 +432,26 @@ function png(w, h, rgb) {
+   };
+   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+   const raw = Buffer.alloc((w * 3 + 1) * h);
+-  for (let y = 0; y < h; y++) { raw[y * (w * 3 + 1)] = 0; rgb.copy(raw, y * (w * 3 + 1) + 1, y * w * 3, (y + 1) * w * 3); }
+-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
++  // 行滤波用 Sub（与左侧像素求差）：平滑渐变的差值几乎全是 0，压缩后体积只有不滤波的三分之一
++  for (let y = 0; y < h; y++) {
++    const ro = y * (w * 3 + 1), so = y * w * 3;
++    raw[ro] = 1;
++    for (let i = 0; i < w * 3; i++) raw[ro + 1 + i] = (rgb[so + i] - (i >= 3 ? rgb[so + i - 3] : 0)) & 255;
++  }
++  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
+ }
++// 写出烘焙数据：顶点色 + 地面光照贴图（PNG 以 data URI 内嵌，不新增文件类型，file:// 下也不会污染画布）
++const payload = { scale: MAXB, counts: counts, data: b64 };
++if (lmInfo) {
++  const lmPng = png(lmInfo.w, lmInfo.h, lmInfo.rgb);
++  payload.lm = { w: lmInfo.w, h: lmInfo.h, rect: lmInfo.rect, scale: lmInfo.scale, y: lmInfo.y, src: 'data:image/png;base64,' + lmPng.toString('base64') };
++  mkdirSync(new URL('../../debug/', import.meta.url), { recursive: true });
++  writeFileSync(new URL('../../debug/' + AREA + '-lightmap.png', import.meta.url), lmPng);
++  console.error('lightmap png bytes', lmPng.length);
++}
++writeFileSync(new URL('../generated/baked-' + AREA + '.js', import.meta.url),
++  'window.__BAKED_' + AREA.toUpperCase() + '=' + JSON.stringify(payload) + ';\n');
++
+ const DF = mod.DEBUG_FLOOR;
+ if (DF && kit.parts[DF.part || 'floor']) {
+   const fp = kit.parts[DF.part || 'floor'], fmap = partVertGid[DF.part || 'floor'];
+diff --git a/src/index.html b/src/index.html
+index ed92109..b61e4c2 100644
+--- a/src/index.html
++++ b/src/index.html
+@@ -64,10 +64,24 @@
+       <p id="floor-tag" class="chip">1F · 大堂</p>
+     </div>
+ 
+-    <div id="todo" class="panel">
+-      <p class="panel__title">今日待办<span id="todo-count" class="panel__count">0/4</span></p>
+-      <ul id="todo-list" class="todo"></ul>
+-      <button id="leave" class="btn btn--ghost" type="button">下班打卡</button>
++    <div id="todo" class="panel is-collapsed">
++      <div class="panel__bar">
++        <button id="todo-next" class="next" type="button">
++          <span class="next__dot" aria-hidden="true"></span>
++          <span class="next__main">
++            <span id="todo-next-label" class="next__label">今日待办</span>
++            <span id="todo-next-go" class="next__go">前往</span>
++          </span>
++        </button>
++        <button id="todo-toggle" class="next__toggle" type="button" aria-expanded="false" aria-controls="todo-body" aria-label="展开今日待办">
++          <span id="todo-count" class="next__count">0/4</span>
++          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
++        </button>
++      </div>
++      <div id="todo-body" class="panel__body">
++        <ul id="todo-list" class="todo"></ul>
++        <button id="leave" class="btn btn--ghost" type="button">下班打卡</button>
++      </div>
+     </div>
+ 
+     <p id="hint" class="hint" hidden></p>
+@@ -127,7 +141,7 @@
+     </div>
+   </section>
+ 
+-  <div id="fade" class="fade" aria-hidden="true"></div>
++  <div id="fade" class="fade" aria-hidden="true"><p id="fade-text" class="fade__text"></p></div>
+ </div>
+ <script src="./boot-guard.js"></script>
+ <script src="./baked-lobby.js"></script>
+diff --git a/src/runtime/area3d.js b/src/runtime/area3d.js
+index 0c4dcf6..1bce57f 100644
+--- a/src/runtime/area3d.js
++++ b/src/runtime/area3d.js
+@@ -5,13 +5,71 @@ import { bakedMaterial, emissiveMaterial, glassMaterial, holoMaterial, dynamicMa
+ import { screenQuad } from '../shared/screens.js';
+ import { LOGO_W, LOGO_H } from '../shared/logo.js';
+ import { logoMaterial } from './gfx.js';
++import { GLOW_LAYER, occluderMaterial } from './post.js';
++
++// 把若干「只有位置 + 索引」的部件合并成一个遮挡体网格（辉光图层专用，1 次 draw call）
++// minArea：面积小于它的三角形直接丢掉（倒角条、螺丝之类）。辉光 RT 只有 1/4 分辨率，
++// 这些碎面挡不挡光根本看不出来，却占了遮挡体将近一半的三角形。
++function occluderFrom(parts, dx, dy, dz, minArea) {
++  let nv = 0, ni = 0;
++  for (const p of parts) { nv += p.pos.length / 3; ni += p.idx.length; }
++  if (!nv) return null;
++  const pos = new Float32Array(nv * 3);
++  const tmp = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
++  const min2 = 4 * (minArea || 0) * (minArea || 0);
++  let vo = 0, io = 0;
++  for (const p of parts) {
++    const n = p.pos.length / 3, P = p.pos;
++    for (let i = 0; i < n; i++) { pos[(vo + i) * 3] = P[i * 3] - dx; pos[(vo + i) * 3 + 1] = P[i * 3 + 1] - dy; pos[(vo + i) * 3 + 2] = P[i * 3 + 2] - dz; }
++    for (let i = 0; i < p.idx.length; i += 3) {
++      const a = p.idx[i], b = p.idx[i + 1], c = p.idx[i + 2];
++      if (min2 > 0) {
++        const ux = P[b * 3] - P[a * 3], uy = P[b * 3 + 1] - P[a * 3 + 1], uz = P[b * 3 + 2] - P[a * 3 + 2];
++        const vx = P[c * 3] - P[a * 3], vy = P[c * 3 + 1] - P[a * 3 + 1], vz = P[c * 3 + 2] - P[a * 3 + 2];
++        const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
++        if (cx * cx + cy * cy + cz * cz < min2) continue;
++      }
++      tmp[io] = a + vo; tmp[io + 1] = b + vo; tmp[io + 2] = c + vo; io += 3;
++    }
++    vo += n;
++  }
++  const idx = tmp.slice(0, io);
++  const g = new THREE.BufferGeometry();
++  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
++  g.setIndex(new THREE.BufferAttribute(idx, 1));
++  const m = new THREE.Mesh(g, occluderMaterial());
++  m.layers.set(GLOW_LAYER);
++  m.name = 'occluder';
++  return m;
++}
+ 
+ function decodeBaked(key) {
+   const src = window[key];
+   if (!src || !src.data) return null;
+   const bin = atob(src.data), arr = new Uint8Array(bin.length);
+   for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+-  return { arr: arr, counts: src.counts, scale: src.scale };
++  return { arr: arr, counts: src.counts, scale: src.scale, lm: src.lm || null };
++}
++
++// 地面光照贴图：PNG（data URI）异步解码，解完才打开开关；解码失败就继续用顶点烘焙，不影响运行
++function lightmapUniforms(lm, onReady) {
++  const u = { uLM: { value: null }, uLMRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uLMInfo: { value: new THREE.Vector3(0, 1, 0) } };
++  if (!lm || !lm.src || typeof Image === 'undefined') return u;
++  const img = new Image();
++  const tex = new THREE.Texture(img);
++  tex.colorSpace = THREE.NoColorSpace; tex.flipY = false;
++  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
++  tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
++  u.uLM.value = tex;
++  u.uLMRect.value.set(lm.rect[0], lm.rect[1], 1 / (lm.rect[2] - lm.rect[0]), 1 / (lm.rect[3] - lm.rect[1]));
++  img.onload = function () {
++    tex.needsUpdate = true;
++    u.uLMInfo.value.set(1, lm.scale, lm.y);
++    if (onReady) onReady();
++  };
++  img.onerror = function () { /* 保持关闭 */ };
++  img.src = lm.src;
++  return u;
+ }
+ 
+ function panelTexture(title, lines) {
+@@ -257,13 +315,15 @@ function geometryFrom(part, dx, dy, dz) {
+   return g;
+ }
+ 
+-export function createArea(mod) {
++export function createArea(mod, onLightmap) {
+   const id = mod.AREA.id;
+   const scene = mod.build();
+   const kit = scene.kit, MATS = mod.MATS;
+   const baked = decodeBaked('__BAKED_' + id.toUpperCase());
++  const lmU = lightmapUniforms(baked && baked.lm, onLightmap);
+   const group = new THREE.Group();
+   const meshes = {};
++  const occ = [];
+   let offset = 0, ok = !!baked;
+   for (const key of kit.order) {
+     const part = kit.parts[key], def = MATS[key], n = part.pos.length / 3;
+@@ -279,17 +339,22 @@ export function createArea(mod) {
+     let mat;
+     if (def.glass) mat = glassMaterial();
+     else if (def.emissive) mat = emissiveMaterial(def.emissive, def.power, def.display);
+-    else { mat = bakedMaterial(def, ok ? baked.scale : 1); if (!ok) mat.uniforms.uFlat.value = 0.55; }
++    else { mat = bakedMaterial(def, ok ? baked.scale : 1, lmU); if (!ok) mat.uniforms.uFlat.value = 0.55; }
+     const mesh = new THREE.Mesh(g, mat);
+     mesh.name = key;
+     if (def.glass) mesh.renderOrder = 10;
++    // 辉光图层：发光体照常画，其余不透明表面合并进黑色遮挡体
++    if (def.emissive) mesh.layers.enable(GLOW_LAYER);
++    else if (!def.glass) occ.push(part);
+     group.add(mesh);
+     meshes[key] = mesh;
+   }
++  const occMesh = occluderFrom(occ, 0, 0, 0, 0.01);
++  if (occMesh) group.add(occMesh);
+ 
+   // 屏幕图集
+   const screenMesh = buildScreens(scene.screens);
+-  if (screenMesh) group.add(screenMesh);
++  if (screenMesh) { screenMesh.layers.enable(GLOW_LAYER); group.add(screenMesh); }
+ 
+   // 官方 A 字标（场景声明 logo: { c, h }，贴图由 gfx.logoMaterial 绘制）
+   let logoMesh = null;
+@@ -300,6 +365,7 @@ export function createArea(mod) {
+     logoMesh.position.set(L.c[0], L.c[1], L.c[2]);
+     logoMesh.rotation.y = L.ry || 0;
+     logoMesh.name = 'logo';
++    logoMesh.layers.enable(GLOW_LAYER);
+     group.add(logoMesh);
+     meshes.eLogo = logoMesh;   // 供「标志保养」彩蛋的射线检测使用
+   }
+@@ -315,14 +381,19 @@ export function createArea(mod) {
+     const emissives = [];
+     // 约定：动态部件的 kit 用「以 pivot 为原点的局部坐标」；若模块声明 world:true 则按世界坐标减去 pivot
+     const ox = d.world ? d.pivot[0] : 0, oy = d.world ? d.pivot[1] : 0, oz = d.world ? d.pivot[2] : 0;
++    const docc = [];
+     for (const key of d.kit.order) {
+       const def = MATS[key];
+       const g = geometryFrom(d.kit.parts[key], ox, oy, oz);
+       let mat;
+       if (def.emissive) { mat = emissiveMaterial(def.emissive, def.power, def.display); emissives.push(mat); }
+-      else mat = dynamicMaterial(def.albedo, def.rough, def.metal, 0.75);
+-      dg.add(new THREE.Mesh(g, mat));
++      else { mat = dynamicMaterial(def.albedo, def.rough, def.metal, 0.75); docc.push(d.kit.parts[key]); }
++      const dm = new THREE.Mesh(g, mat);
++      if (def.emissive) dm.layers.enable(GLOW_LAYER);
++      dg.add(dm);
+     }
++    const dOcc = occluderFrom(docc, ox, oy, oz, 0.004);
++    if (dOcc) dg.add(dOcc);
+     group.add(dg);
+     dynamics[d.id] = { group: dg, emissives: emissives, pivot: d.pivot };
+   }
+@@ -341,12 +412,14 @@ export function createArea(mod) {
+       const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.1, 1.0, 28, 1, true), holoMaterial([0.3, 0.7, 1.0]));
+       cone.position.y = 0.95; cone.material.uniforms.uAlpha.value = 0.45;
+       butler.add(core, ring1, ring2, cone);
++      core.layers.enable(GLOW_LAYER); ring1.layers.enable(GLOW_LAYER); ring2.layers.enable(GLOW_LAYER);
+       butler.userData = { core: core, ring1: ring1, ring2: ring2 };
+       group.add(butler);
+       continue;
+     }
+     const m = new THREE.Mesh(humanoidGeometry(hh.h), holoMaterial([0.35, 0.75, 1.0]));
+     m.position.set(hh.pos[0], hh.pos[1], hh.pos[2]);
++    m.layers.enable(GLOW_LAYER);
+     group.add(m); holoMeshes[hh.id] = m;
+   }
+ 
+diff --git a/src/runtime/game.js b/src/runtime/game.js
+index 6d1c97e..438404f 100644
+--- a/src/runtime/game.js
++++ b/src/runtime/game.js
+@@ -33,7 +33,9 @@ export function createGame() {
+     });
+   }
+ 
+-  function clockIn(now) { if (state.tasks.clockin) return false; state.tasks.clockin = true; state.clockIn = now; return true; }
++  // 修复：choose('clockin') 会先把 tasks.clockin 置真，原来这里看到已完成就直接返回，
++  // 打卡时间永远记不上（工牌上显示 --:--）。改成以「有没有记过时间」为准。
++  function clockIn(now) { if (state.clockIn) return false; state.tasks.clockin = true; state.clockIn = now; return true; }
+ 
+   function spotDone(id) { return !!state.picks[id]; }
+   function spotCount(id) { return state.pickCount[id] || 0; }
+diff --git a/src/runtime/gfx.js b/src/runtime/gfx.js
+index 8e1e8fe..4679397 100644
+--- a/src/runtime/gfx.js
++++ b/src/runtime/gfx.js
+@@ -19,7 +19,14 @@ export const shared = {
+   uHorizonWarm: { value: new THREE.Vector3(SKY.horizonWarm[0], SKY.horizonWarm[1], SKY.horizonWarm[2]) },
+   uHorizonCool: { value: new THREE.Vector3(SKY.horizonCool[0], SKY.horizonCool[1], SKY.horizonCool[2]) },
+   uGround: { value: new THREE.Vector3(SKY.ground[0], SKY.ground[1], SKY.ground[2]) },
+-  uSunGlow: { value: new THREE.Vector3(SKY.sunGlow[0], SKY.sunGlow[1], SKY.sunGlow[2]) }
++  uSunGlow: { value: new THREE.Vector3(SKY.sunGlow[0], SKY.sunGlow[1], SKY.sunGlow[2]) },
++  // 盒投影反射：把环境立方体贴图按房间包围盒做视差校正，地面 / 台面里的灯和墙才会落在正确的位置
++  uBoxMin: { value: new THREE.Vector3(-1, -1, -1) },
++  uBoxMax: { value: new THREE.Vector3(1, 1, 1) },
++  uProbe: { value: new THREE.Vector3(0, 0, 0) },
++  uBoxOn: { value: 0 },
++  // 辉光通道标记：为 1 时外景材质只输出「真正会发光」的部分（太阳、亮窗、路灯）
++  uGlowPass: { value: 0 }
+ };
+ 
+ // 统一的收尾：曝光 → ACES → 伽马 → 暗角 → 颗粒。所有材质都走这里，画面才有一致的电影感。
+@@ -141,6 +148,25 @@ function noiseTexture(kind, seed) {
+         g = 0.5 + (rnd() - 0.5) * 0.15;
+         b = n1(u, v, 6);
+         a = hole ? 0.08 : 0.72;
++      } else if (kind === 'cloud') {
++        // 云：三个通道放三种尺度的分形噪声，天空着色器里叠起来用
++        r = 0.5 * n1(u, v, 4) + 0.27 * n1(u, v, 8) + 0.15 * n2(u, v, 16) + 0.08 * n2(u, v, 32);
++        g = 0.45 * n2(u, v, 6) + 0.3 * n1(u, v, 12) + 0.17 * n2(u, v, 24) + 0.08 * n1(u, v, 48);
++        b = 0.5 * n1(u, v, 16) + 0.3 * n2(u, v, 32) + 0.2 * n1(u, v, 64);
++        a = 1;
++      } else if (kind === 'planks') {
++        // 拼条木地板：8 排木条沿 u 方向铺，每排错缝；木纹沿长度方向拉长，每条木板有自己的深浅
++        const rows = 8, ty = v * rows, row = Math.floor(ty), fy = ty - row;
++        const off = (row * 0.37 + (row % 3) * 0.21) % 1;
++        const ux = (u + off) % 1;
++        const seam = Math.min(fy, 1 - fy) < 0.03 || Math.min(ux, 1 - ux) < 0.005;
++        const hsh = (((row * 2654435761) >>> 0) / 4294967296);
++        const tone = 0.5 + (hsh - 0.5) * 0.34;
++        const grain = 0.6 * n1(ux * (8 / 96) + row * 0.17, v, 96) + 0.4 * n2(ux * (4 / 96) + row * 0.31, v, 192);
++        r = seam ? 0.1 : tone * (0.72 + 0.56 * grain);
++        g = 0.5;
++        b = n1(u, v, 8);
++        a = seam ? 0.08 : 0.58 + 0.22 * grain + 0.08 * n2(u, v, 64);
+       } else if (kind === 'fabric') {
+         const w = 0.5 + 0.25 * Math.sin(u * Math.PI * 2 * 64) * Math.sin(v * Math.PI * 2 * 64);
+         r = 0.7 * w + 0.3 * n1(u, v, 32);
+@@ -172,7 +198,8 @@ export function detailTextures() {
+       stone: noiseTexture('stone', 11), concrete: noiseTexture('concrete', 23),
+       wood: noiseTexture('wood', 37), brushed: noiseTexture('brushed', 41),
+       fabric: noiseTexture('fabric', 53), none: noiseTexture('none', 61),
+-      tiles: noiseTexture('tiles', 71), panel: noiseTexture('panel', 83), grate: noiseTexture('grate', 97)
++      tiles: noiseTexture('tiles', 71), panel: noiseTexture('panel', 83), grate: noiseTexture('grate', 97),
++      planks: noiseTexture('planks', 103), cloud: noiseTexture('cloud', 131)
+     };
+   }
+   return texCache;
+@@ -197,8 +224,17 @@ uniform vec3 uTint; uniform float uRough; uniform float uMetal; uniform float uR
+ uniform sampler2D uTex; uniform float uTexAmt; uniform float uRoughVar; uniform float uBump;
+ uniform samplerCube uEnv; uniform float uEnvInt; uniform float uFlat; uniform float uSpec;
+ uniform vec3 uSunDir; uniform vec3 uSunColor; uniform float uSunSpec;
++uniform vec3 uBoxMin; uniform vec3 uBoxMax; uniform vec3 uProbe; uniform float uBoxOn;
++uniform sampler2D uLM; uniform vec4 uLMRect; uniform vec3 uLMInfo;
+ varying vec3 vBaked; varying vec3 vWorld; varying vec3 vNrm; varying vec2 vUv;
+ ${TONE}
++// 盒投影：沿反射方向走到房间包围盒的出射点，再从探针位置看过去
++vec3 boxProject(vec3 R, vec3 P) {
++  vec3 Rs = R + step(abs(R), vec3(1e-4)) * 1e-3;
++  vec3 f = max((uBoxMax - P) / Rs, (uBoxMin - P) / Rs);
++  float d = min(min(f.x, f.y), f.z);
++  return P + Rs * max(d, 0.0) - uProbe;
++}
+ void main() {
+   vec3 N = normalize(vNrm);
+   vec3 V = normalize(cameraPosition - vWorld);
+@@ -217,9 +253,19 @@ void main() {
+   float NdV = max(dot(Np, V), 0.0);
+   vec3 F0 = mix(vec3(0.04), albedo, uMetal);
+   vec3 light = mix(vBaked, vec3(uFlat), step(0.5, uFlat));
++  // 地面光照贴图：只有贴地（y 低于阈值）且朝上的表面才用，其余继续用顶点烘焙
++  if (uLMInfo.x > 0.5 && vWorld.y < uLMInfo.z && N.y > 0.9) {
++    vec2 luv = (vWorld.xz - uLMRect.xy) * uLMRect.zw;
++    if (luv.x > 0.0 && luv.x < 1.0 && luv.y > 0.0 && luv.y < 1.0) {
++      vec3 lm = texture2D(uLM, luv).rgb;
++      light = lm * lm * uLMInfo.y;
++    }
++  }
+   vec3 diff = albedo * (1.0 - uMetal) * light;
+   vec3 R = reflect(-V, Np);
+-  vec3 env = textureCube(uEnv, R, rough * 5.0).rgb;
++  if (uBoxOn > 0.5) R = boxProject(R, vWorld);
++  // +0.6：环境贴图只有 128/256 像素，抛光地面直接取最清晰那级会看到一格一格的贴图像素
++  vec3 env = textureCube(uEnv, R, rough * 5.0 + 0.6).rgb;
+   env = env * env;
+   vec3 F = F0 + (1.0 - F0) * pow(1.0 - NdV, 5.0);
+   float occ = clamp(dot(light, vec3(0.3333)) * 1.4 + 0.12, 0.0, 1.0);
+@@ -239,13 +285,17 @@ void main() {
+   gl_FragColor = vec4(toDisplay(diff + spec), 1.0);
+ }`;
+ 
+-const TEX_AMT = { stone: 0.24, concrete: 0.5, wood: 0.42, brushed: 0.3, fabric: 0.5, tiles: 0.36, panel: 0.3, grate: 0.5, none: 0 };
+-const ROUGH_VAR = { stone: 0.16, concrete: 0.1, wood: 0.14, brushed: 0.18, fabric: 0.02, tiles: 0.2, panel: 0.16, grate: 0.12, none: 0 };
+-const BUMP = { stone: 0.35, concrete: 0.8, wood: 0.45, brushed: 0.3, fabric: 0.5, tiles: 0.9, panel: 0.8, grate: 1.0, none: 0 };
++const TEX_AMT = { stone: 0.24, concrete: 0.5, wood: 0.42, brushed: 0.3, fabric: 0.5, tiles: 0.3, panel: 0.3, grate: 0.5, planks: 0.6, none: 0 };
++const ROUGH_VAR = { stone: 0.16, concrete: 0.1, wood: 0.14, brushed: 0.18, fabric: 0.02, tiles: 0.05, panel: 0.16, grate: 0.12, planks: 0.08, none: 0 };
++// tiles 的凹凸必须很小：抛光砖反射的是几米外的灯环，法线歪一点点，倒影就被搅成一滩滩云斑
++const BUMP = { stone: 0.35, concrete: 0.8, wood: 0.45, brushed: 0.3, fabric: 0.5, tiles: 0.05, panel: 0.8, grate: 1.0, planks: 0.3, none: 0 };
+ 
+-export function bakedMaterial(def, bakeScale) {
++// lm：区域共享的地面光照贴图 uniform 组 { uLM, uLMRect, uLMInfo }（没有就用一组关闭状态的占位）
++const LM_OFF = { uLM: { value: null }, uLMRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uLMInfo: { value: new THREE.Vector3(0, 1, 0) } };
++export function bakedMaterial(def, bakeScale, lm) {
+   const kind = def.tex || 'none';
+   const tex = detailTextures()[kind];
++  lm = lm || LM_OFF;
+   return new THREE.ShaderMaterial({
+     uniforms: Object.assign({
+       uTint: { value: new THREE.Vector3(def.albedo[0], def.albedo[1], def.albedo[2]) },
+@@ -254,7 +304,9 @@ export function bakedMaterial(def, bakeScale) {
+       uBump: { value: BUMP[kind] },
+       uBakeScale: { value: bakeScale }, uFlat: { value: 0 }, uSpec: { value: def.spec || 1 },
+       uEnv: shared.uEnv, uEnvInt: shared.uEnvInt,
+-      uSunDir: shared.uSunDir, uSunColor: shared.uSunColor, uSunSpec: shared.uSunSpec
++      uSunDir: shared.uSunDir, uSunColor: shared.uSunColor, uSunSpec: shared.uSunSpec,
++      uBoxMin: shared.uBoxMin, uBoxMax: shared.uBoxMax, uProbe: shared.uProbe, uBoxOn: shared.uBoxOn,
++      uLM: lm.uLM, uLMRect: lm.uLMRect, uLMInfo: lm.uLMInfo
+     }, toneUniforms()),
+     vertexShader: BAKED_VS, fragmentShader: BAKED_FS
+   });
+@@ -388,37 +440,70 @@ void main() {
+ }
+ 
+ // ---------- 天空 ----------
++// 黄昏：向日侧暖橙、背日侧粉紫（维纳斯带）、天顶深蓝带几颗早星；
++// 云分三层尺度叠加，并朝太阳方向多采一次估算厚度，让云有朝阳面 / 背光面，而不是一片灰斑。
+ export function skyMaterial() {
+   return new THREE.ShaderMaterial({
+     uniforms: Object.assign({
+       uSunDir: shared.uSunDir, uZenith: shared.uZenith, uHorizonWarm: shared.uHorizonWarm,
+       uHorizonCool: shared.uHorizonCool, uGround: shared.uGround, uSunGlow: shared.uSunGlow,
+-      uCloud: { value: detailTextures().concrete }
++      uCloud: { value: detailTextures().cloud }, uGlowPass: shared.uGlowPass
+     }, toneUniforms()),
+     side: THREE.BackSide, depthWrite: false,
+     vertexShader: `varying vec3 vDir;
+ void main() { vDir = position; vec4 p = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); gl_Position = p.xyww; }`,
+     fragmentShader: `precision highp float;
+-uniform sampler2D uCloud;
++uniform sampler2D uCloud; uniform float uGlowPass;
+ varying vec3 vDir;
+ ${TONE}
+ ${SKYFN}
+ void main() {
+   vec3 d = normalize(vDir);
+   vec3 col = skyColor(d);
++  float up = max(d.y, 0.0);
++  float sd = max(0.0, dot(d, uSunDir));
++  vec2 az = normalize(d.xz + vec2(1e-5)); vec2 saz = normalize(uSunDir.xz);
++  float toward = dot(az, saz) * 0.5 + 0.5;
++  // 背日侧地平线上方的粉紫过渡带
++  // 先把渐变的反差拉开：天顶压深、整体加一点饱和度（只改显示，不动烘焙用的天空常量）
++  col *= mix(1.0, 0.66, smoothstep(0.08, 0.85, up));
++  col = mix(vec3(dot(col, vec3(0.3, 0.5, 0.2))), col, 1.22);
++  col += vec3(0.34, 0.10, 0.22) * (1.0 - toward) * exp(-up * 6.0) * 0.8;
++  // 向日侧的大范围暖晕
++  col += uSunGlow * pow(sd, 5.0) * 0.34;
++  float cov = 0.0;
+   if (d.y > 0.0) {
+-    vec2 uv = d.xz / (d.y + 0.12) * 0.05 + vec2(uTime * 0.0006, 0.0);
+-    float c = texture2D(uCloud, uv).r * 0.65 + texture2D(uCloud, uv * 2.7 + 0.31).r * 0.35;
+-    float m = smoothstep(0.4, 0.68, c) * smoothstep(0.02, 0.2, d.y);
+-    vec3 lit = mix(uHorizonCool, uHorizonWarm, 0.72) * 1.3 + uSunGlow * 0.7;
+-    col = mix(col, lit, m * 0.85);
+-    // 云底压暗，让云有体积
+-    col *= 1.0 - 0.35 * smoothstep(0.55, 0.3, c) * smoothstep(0.02, 0.2, d.y);
++    vec2 p = d.xz / (d.y + 0.10);
++    vec2 w = vec2(uTime * 0.0030, uTime * 0.0011);
++    float n1 = texture2D(uCloud, p * 0.040 + w * 0.22).r;
++    float n2 = texture2D(uCloud, p * 0.105 + w * 0.5 + n1 * 0.07).g;
++    float n3 = texture2D(uCloud, p * 0.290 - w * 0.3).b;
++    float dens = n1 * 0.56 + n2 * 0.32 + n3 * 0.12;
++    float fade = smoothstep(0.012, 0.15, d.y);
++    cov = smoothstep(0.50, 0.64, dens) * fade;
++    float n1s = texture2D(uCloud, (p + saz * 1.1) * 0.040 + w * 0.22).r;
++    float shade = clamp((n1 - n1s) * 3.2 + 0.52, 0.0, 1.0);
++    vec3 lit = mix(uHorizonWarm * 1.2 + uSunGlow * 0.45, vec3(1.0, 0.80, 0.72), up);
++    vec3 dark = mix(vec3(0.21, 0.17, 0.27), uZenith * 0.75 + 0.07, up);
++    vec3 cc = mix(dark, lit, shade * (0.4 + 0.6 * toward));
++    // 云边缘被夕阳勾亮
++    cc += uSunGlow * pow(sd, 10.0) * (1.0 - smoothstep(0.50, 0.72, dens)) * 0.5;
++    col = mix(col, cc, cov * 0.92);
++    // 早星：只在高处、没被云挡住的地方
++    vec2 sp = d.xz / (d.y + 0.35) * 46.0; vec2 cell = floor(sp); vec2 f = fract(sp) - 0.5;
++    float h = hash12(cell);
++    float star = step(0.986, h) * smoothstep(0.16, 0.0, length(f)) * smoothstep(0.28, 0.75, d.y) * (1.0 - cov);
++    col += vec3(0.75, 0.86, 1.0) * star * (0.35 + 0.25 * sin(uTime * 1.7 + h * 60.0));
+   }
+-  // 地平线暖光带
+-  col += uHorizonWarm * pow(1.0 - max(d.y, 0.0), 7.0) * 0.4;
+-  float sd = max(0.0, dot(d, uSunDir));
+-  col += uSunGlow * pow(sd, 900.0) * 40.0;
++  // 地平线薄雾：向日侧暖、背日侧冷
++  vec3 haze = mix(vec3(0.34, 0.26, 0.34), uHorizonWarm * 0.8 + vec3(0.06, 0.03, 0.02), toward);
++  col = mix(col, haze, pow(1.0 - up, 9.0) * 0.62);
++  // 贴近地平线的一线收到和地面雾同一个颜色，天地交界不留硬边
++  col = mix(col, uGround, pow(1.0 - up, 36.0) * 0.92);
++  // 日面 + 近日晕
++  col += uSunGlow * (pow(sd, 900.0) * 40.0 + pow(sd, 70.0) * 0.55);
++  // 辉光通道里天空只留太阳周围一圈，否则整片晚霞都会被当成光源
++  if (uGlowPass > 0.5) col *= pow(sd, 420.0);
+   gl_FragColor = vec4(toDisplay(col), 1.0);
+ }`
+   });
+@@ -438,7 +523,8 @@ export function facadeMaterial(opt) {
+       uFrame: { value: new THREE.Vector3(opt.frame ? opt.frame[0] : 0.03, opt.frame ? opt.frame[1] : 0.03, opt.frame ? opt.frame[2] : 0.035) },
+       uHaze: { value: new THREE.Vector3(0.30, 0.24, 0.26) },
+       uHazeK: { value: opt.hazeK === undefined ? 0.0011 : opt.hazeK },
+-      uFx: { value: opt.fx === undefined ? 0.1 : opt.fx }, uFy: { value: opt.fy === undefined ? 0.16 : opt.fy }
++      uFx: { value: opt.fx === undefined ? 0.1 : opt.fx }, uFy: { value: opt.fy === undefined ? 0.16 : opt.fy },
++      uGlowPass: shared.uGlowPass
+     }, toneUniforms()),
+     vertexShader: `attribute float aSeed;
+ varying vec3 vWorld; varying vec3 vNrm; varying float vSeed;
+@@ -454,7 +540,7 @@ void main() {
+   gl_Position = projectionMatrix * viewMatrix * wp;
+ }`,
+     fragmentShader: `precision highp float;
+-uniform vec2 uCell; uniform float uLit; uniform vec3 uGlass; uniform float uRefl; uniform vec3 uFrame; uniform vec3 uHaze; uniform float uHazeK; uniform float uFx; uniform float uFy;
++uniform vec2 uCell; uniform float uLit; uniform vec3 uGlass; uniform float uRefl; uniform vec3 uFrame; uniform vec3 uHaze; uniform float uHazeK; uniform float uFx; uniform float uFy; uniform float uGlowPass;
+ varying vec3 vWorld; varying vec3 vNrm; varying float vSeed;
+ ${TONE}
+ ${SKYFN}
+@@ -481,13 +567,14 @@ void main() {
+     vec3 warm = mix(vec3(1.0, 0.66, 0.36), vec3(0.70, 0.82, 1.0), step(0.8, hash(id * 1.7 + seed)));
+     float lv = 0.45 + 0.75 * hash(id * 3.1 + seed * 11.0);
+     col = mix(uFrame, mix(glass, warm * lv, lit), win);
++    if (uGlowPass > 0.5) col = warm * lv * lit * win;
+     col *= 0.82 + 0.18 * hash(vec2(id.y, seed));
+     // 朝向太阳的一面带一点暖色受光，背光面压暗，拉开体积感
+     col += uSunGlow * max(dot(N, uSunDir), 0.0) * 0.09;
+     col *= 0.75 + 0.25 * smoothstep(0.0, 60.0, vWorld.y);
+   }
+   float fog = 1.0 - exp(-dist * uHazeK);
+-  col = mix(col, uHaze, fog);
++  col = mix(col, uHaze * (1.0 - uGlowPass), fog);
+   gl_FragColor = vec4(toDisplay(col), 1.0);
+ }`
+   });
+@@ -495,11 +582,11 @@ void main() {
+ 
+ export function groundMaterial() {
+   return new THREE.ShaderMaterial({
+-    uniforms: Object.assign({ uHaze: { value: new THREE.Vector3(0.30, 0.24, 0.26) }, uHazeK: { value: 0.0011 } }, toneUniforms()),
++    uniforms: Object.assign({ uHaze: { value: new THREE.Vector3(0.30, 0.24, 0.26) }, uHazeK: { value: 0.0011 }, uGlowPass: shared.uGlowPass }, toneUniforms()),
+     vertexShader: `varying vec3 vWorld;
+ void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vWorld = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+     fragmentShader: `precision highp float;
+-uniform vec3 uHaze; uniform float uHazeK;
++uniform vec3 uHaze; uniform float uHazeK; uniform float uGlowPass;
+ varying vec3 vWorld;
+ ${TONE}
+ float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+@@ -513,7 +600,8 @@ void main() {
+   float lamp = step(0.985, hash(floor(vWorld.xz / 14.0)));
+   col += vec3(1.0, 0.75, 0.45) * lamp * 0.5;
+   float dist = length(cameraPosition - vWorld);
+-  col = mix(col, uHaze, 1.0 - exp(-dist * uHazeK));
++  if (uGlowPass > 0.5) col = vec3(1.0, 0.75, 0.45) * lamp * 0.5;
++  col = mix(col, uHaze * (1.0 - uGlowPass), 1.0 - exp(-dist * uHazeK));
+   gl_FragColor = vec4(toDisplay(col), 1.0);
+ }`
+   });
+diff --git a/src/runtime/main.js b/src/runtime/main.js
+index a876db0..fe3bae4 100644
+--- a/src/runtime/main.js
++++ b/src/runtime/main.js
+@@ -3,6 +3,7 @@ import * as THREE from 'three';
+ import { createWorld } from './world.js';
+ import { createArea } from './area3d.js';
+ import { shared } from './gfx.js';
++import { createGlow, GLOW_LAYER } from './post.js';
+ import { createControls } from './controls.js';
+ import { createGame, dateKey, hhmm, daysUntil } from './game.js';
+ import { createUI, h } from './ui.js';
+@@ -23,10 +24,12 @@ function turnToward(cur, want, maxStep) {
+ 
+ const AREAS = {
+   // elev：室内地板在世界里抬高的米数（外景整体下沉），让顶层真的能看到脚下的天际线
+-  lobby: { mod: lobbyMod, name: '1F · 大堂', exterior: true, elev: 0 },
+-  workshop: { mod: workshopMod, name: 'B1 · 战甲工坊', exterior: false, elev: 0 },
+-  lounge: { mod: loungeMod, name: '顶层 · 休息区', exterior: true, elev: 150 }
++  // exposure：每层单独的曝光（烘焙数据不动，只在显示端提亮 / 压暗）；glow：辉光强度
++  lobby: { mod: lobbyMod, name: '1F · 大堂', exterior: true, elev: 0, exposure: 1.3, glow: 0.8 },
++  workshop: { mod: workshopMod, name: 'B1 · 战甲工坊', exterior: false, elev: 0, exposure: 1.75, glow: 1.25 },
++  lounge: { mod: loungeMod, name: '顶层 · 休息区', exterior: true, elev: 150, exposure: 1.22, glow: 0.9 }
+ };
++const TITLE_LOOK = { exposure: 1.3, glow: 0.9 };
+ const ORDER = ['lobby', 'workshop', 'lounge'];
+ const R = 0.38;
+ 
+@@ -50,22 +53,38 @@ const R = 0.38;
+     renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+   } catch (err) { renderer = null; }
+   if (!renderer) { bindFallback(); return; }
++  renderer.info.autoReset = false;   // 一帧里有多次 render（辉光管线），统计要手动清零
++  const DEBUG = /[?&]debug=1/.test(location.search);
++  const SHOW_STATS = DEBUG || /[?&]stats=1/.test(location.search);
++  const FINE_POINTER = !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
++  const REDUCED_MOTION = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+ 
+   const controls = createControls(canvas, document.getElementById('stick'), document.getElementById('knob'));
+   const scene = new THREE.Scene();
+   const world = createWorld(); scene.add(world.group);
+ 
+-  // ---------- 区域 ----------
++  // ---------- 区域（按需构建） ----------
++  // 三层的几何都是运行时程序化生成的，一口气全建要卡住主线程好一阵。
++  // 现在首屏只等大堂；工坊和休息区趁首屏空闲时在后台补建，真要提前用到就当场建（此时画面是黑场过渡）。
+   const areas = {};
+-  for (const id of ORDER) {
++  function ensureArea(id) {
++    if (areas[id]) return areas[id];
+     const def = AREAS[id];
+-    const rt = createArea(def.mod);
++    const t0 = performance.now();
++    // 地面光照贴图是异步解码的：解完后这一层的环境反射要重抓一次（否则反射里的地面还是旧光照）
++    const rt = createArea(def.mod, function () {
++      const e = envCache[id];
++      if (e) { e.rt.dispose(); delete envCache[id]; }
++      if (curId === id && mode === 'play') captureEnv(id);
++    });
+     rt.group.visible = false;
+     scene.add(rt.group);
+     areas[id] = { id: id, name: def.name, mod: def.mod, rt: rt, nav: buildNav(def.mod.BOUNDS, rt.scene.circles, rt.scene.boxes, R), exterior: def.exterior };
++    if (DEBUG && typeof console !== 'undefined') console.log('[area] ' + id + ' built in ' + Math.round(performance.now() - t0) + 'ms');
++    return areas[id];
+   }
+   let curId = 'lobby';
+-  function cur() { return areas[curId]; }
++  function cur() { return ensureArea(curId); }
+ 
+   const camera = new THREE.PerspectiveCamera(70, 1, 0.08, 3000);
+   camera.rotation.order = 'YXZ';
+@@ -82,10 +101,22 @@ const R = 0.38;
+   let markers = [];
+   let fx = { arms: 0, suit: 0, hammer: 0 };
+   let mapTick = 0;
++  const bob = { phase: 0, amp: 0 };
+ 
+   // ---------- 画质档位 ----------
+-  const TIERS = [{ dpr: 0.75, px: 900000 }, { dpr: 1, px: 1000000 }, { dpr: 1.5, px: 2000000 }];
+-  let tier = 2;
++  // 最高档比原来多一条辉光管线；掉帧时先关辉光，再降分辨率
++  const TIERS = [
++    { dpr: 0.75, px: 900000, glow: false, env: 128 },
++    { dpr: 1, px: 1000000, glow: false, env: 128 },
++    { dpr: 1.5, px: 2000000, glow: false, env: 256 },
++    { dpr: 1.5, px: 2000000, glow: true, env: 256 }
++  ];
++  let tier = TIERS.length - 1;
++  // ?q=0..3 锁定画质档位（调试 / 出图用；锁定后不再自动升降档）；?glow=0 强制关闭辉光
++  let tierLock = false;
++  { const mq = /[?&]q=([0-3])/.exec(location.search); if (mq) { tier = +mq[1]; tierLock = true; } }
++  const glowOff = /[?&]glow=0/.test(location.search);
++  let glow = null, glowGain = TITLE_LOOK.glow;
+   function resize() {
+     const w = canvas.clientWidth || window.innerWidth, hh = canvas.clientHeight || window.innerHeight;
+     const t = TIERS[tier];
+@@ -95,6 +126,10 @@ const R = 0.38;
+     if (px > t.px) { const k = Math.sqrt(t.px / px); bw = Math.round(bw * k); bh = Math.round(bh * k); }
+     renderer.setSize(bw, bh, false);
+     shared.uRes.value.set(bw, bh);
++    if (t.glow && !glowOff) {
++      if (!glow) { try { glow = createGlow(renderer); } catch (e) { glow = null; } }
++      if (glow) glow.setSize(bw, bh);
++    } else if (glow) { glow.dispose(); glow = null; }
+     camera.aspect = w / hh;
+     camera.fov = w > hh ? 62 : 78;
+     camera.updateProjectionMatrix();
+@@ -103,18 +138,55 @@ const R = 0.38;
+   window.addEventListener('orientationchange', resize);
+ 
+   // ---------- 环境反射：把当前区域渲染进一张立方体贴图 ----------
+-  function captureEnv() {
+-    const a = cur();
+-    const rt = new THREE.WebGLCubeRenderTarget(128, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+-    const cam = new THREE.CubeCamera(0.1, 2500, rt);
+-    const s = a.mod.PLAYER_START;
+-    cam.position.set(s.x * 0.4, 2.4, s.z * 0.4);
+-    const prevTower = world.tower.visible, prevCity = world.city.visible, prevGround = world.ground.visible;
+-    world.tower.visible = false; world.city.visible = a.exterior; world.ground.visible = a.exterior;
+-    cam.update(renderer, scene);
+-    world.tower.visible = prevTower; world.city.visible = prevCity; world.ground.visible = prevGround;
+-    shared.uEnv.value = rt.texture;
+-    shared.uSunSpec.value = a.mod.ENV && a.mod.ENV.sun ? 1 : 0;
++  // 每个区域只抓一次并缓存（原来每次换层都新建一张立方体贴图且从不释放）。
++  // 抓两遍：第一遍没有反射，第二遍用第一遍的结果当环境，这样地面里也能看到「带反光的地面」。
++  const envCache = {};
++  function captureEnv(key) {
++    const isTitle = key === 'title';
++    const a = isTitle ? null : ensureArea(key);
++    let e = envCache[key];
++    if (!e) {
++      const size = TIERS[tier].env;
++      const opt = { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter };
++      const probe = new THREE.Vector3(0, 60, 0);
++      if (a) { const s = a.mod.PLAYER_START; probe.set(s.x * 0.4, 2.4, s.z * 0.4); }
++      const prevTower = world.tower.visible, prevCity = world.city.visible, prevGround = world.ground.visible;
++      const prevVig = shared.uVig.value, prevGrain = shared.uGrain.value, prevEnv = shared.uEnv.value, prevInt = shared.uEnvInt.value, prevBox = shared.uBoxOn.value;
++      world.tower.visible = false; world.city.visible = !a || a.exterior; world.ground.visible = !a || a.exterior;
++      shared.uVig.value = 0; shared.uGrain.value = 0; shared.uBoxOn.value = 0;
++      const rtA = new THREE.WebGLCubeRenderTarget(size, opt);
++      const camA = new THREE.CubeCamera(0.1, 2500, rtA);
++      camA.position.copy(probe);
++      shared.uEnvInt.value = 0;
++      camA.update(renderer, scene);
++      let tex = rtA.texture, keep = rtA;
++      if (a) {
++        const rtB = new THREE.WebGLCubeRenderTarget(size, opt);
++        const camB = new THREE.CubeCamera(0.1, 2500, rtB);
++        camB.position.copy(probe);
++        shared.uEnv.value = rtA.texture; shared.uEnvInt.value = prevInt;
++        if (a.mod.ROOM) setBox(a, probe);
++        camB.update(renderer, scene);
++        rtA.dispose();
++        tex = rtB.texture; keep = rtB;
++      }
++      world.tower.visible = prevTower; world.city.visible = prevCity; world.ground.visible = prevGround;
++      shared.uVig.value = prevVig; shared.uGrain.value = prevGrain; shared.uEnv.value = prevEnv; shared.uEnvInt.value = prevInt; shared.uBoxOn.value = prevBox;
++      renderer.setRenderTarget(null);
++      e = envCache[key] = { rt: keep, tex: tex, probe: probe };
++    }
++    shared.uEnv.value = e.tex;
++    if (a && a.mod.ROOM) setBox(a, e.probe); else shared.uBoxOn.value = 0;
++    shared.uSunSpec.value = !a || (a.mod.ENV && a.mod.ENV.sun) ? 1 : 0;
++  }
++  function setBox(a, probe) {
++    const r = a.mod.ROOM;
++    shared.uBoxMin.value.set(r.x0, 0, r.z0); shared.uBoxMax.value.set(r.x1, r.h, r.z1);
++    shared.uProbe.value.copy(probe); shared.uBoxOn.value = 1;
++  }
++  function applyLook(look) {
++    shared.uExposure.value = look.exposure || 1.3;
++    glowGain = look.glow === undefined ? 1 : look.glow;
+   }
+ 
+   // ---------- 碰撞 ----------
+@@ -148,18 +220,21 @@ const R = 0.38;
+   function spotOf(hs) { return SPOTS[hs.id] || null; }
+ 
+   function showArea(id) {
+-    for (const k of ORDER) areas[k].rt.group.visible = (k === id);
++    ensureArea(id);
++    for (const k of ORDER) if (areas[k]) areas[k].rt.group.visible = (k === id);
+     curId = id;
+     const a = cur();
++    applyLook(AREAS[id]);
+     world.tower.visible = false;
+     world.city.visible = a.exterior; world.ground.visible = a.exterior;
++    world.city.layers.disable(GLOW_LAYER);   // 室内看出去的城市不进辉光通道，省一半外景三角形
+     // 室内模式下把外景整体下沉：1F 让出地面高度差（否则世界地面会赢深度测试盖住地板），顶层下沉到真实高度
+     world.group.position.y = -(a.elev || 0);
+     world.ground.position.y = a.exterior ? -1.2 : -0.06;
+     const s = a.mod.PLAYER_START;
+     player.x = s.x; player.z = s.z; player.yaw = s.yaw; player.pitch = 0; player.vx = player.vz = 0;
+     controls.lookDX = controls.lookDY = 0; controls.tap = null;
+-    captureEnv();
++    captureEnv(id);
+     ui.setFloor(a.name);
+     buildMarkers();
+     refreshMap();
+@@ -219,16 +294,21 @@ const R = 0.38;
+     busy = true;
+     ui.fade(true);
+     setTimeout(function () {
+-      const s = game.state, name = s.name;
+-      for (const k in s) delete s[k];
+-      Object.assign(s, {
+-        phase: 'title', name: name, tasks: { clockin: false, brief: false, armor: false, hammer: false },
+-        trait: null, armorChoice: null, eggs: {}, hammer: 'none', hammerTries: 0, clockIn: null, clockOut: null,
+-        startTime: 0, windowTime: 0, colleagueTalks: {}, logoTaps: 0, floorRides: 0
+-      });
++      // 修复：原来这里手抄了一份过期的初始状态（漏了 stats / picks / logs），
++      // 第二天一做选择就会抛异常卡死；统一走 game.reset。
++      game.reset(game.state.name);
+       mode = 'title'; plan = null; fx = { arms: 0, suit: 0, hammer: 0 };
+-      for (const k of ORDER) areas[k].rt.group.visible = false;
++      currentHotspot = null; ui.act(null); ui.hint(null);
++      for (const k of ORDER) {
++        if (!areas[k]) continue;
++        areas[k].rt.group.visible = false;
++        const dy = areas[k].rt.dynamics;
++        for (const dk in dy) { dy[dk].group.rotation.set(0, 0, 0); dy[dk].group.position.set(dy[dk].pivot[0], dy[dk].pivot[1], dy[dk].pivot[2]); for (const em of dy[dk].emissives) em.uniforms.uPulse.value = 0; }
++      }
++      applyLook(TITLE_LOOK); captureEnv('title');
++      renderTodo();
+       world.tower.visible = true; world.city.visible = true; world.ground.visible = true;
++      world.city.layers.enable(GLOW_LAYER);
+       world.group.position.y = 0; world.ground.position.y = -0.06;
+       shared.uSunSpec.value = 1;
+       ui.setPhase('title');
+@@ -241,9 +321,9 @@ const R = 0.38;
+     ui.renderTodo(TODO, game.state.tasks, function (id) {
+       const t = TODO.find(function (x) { return x.id === id; });
+       if (!t) return;
+-      const hs = areas[t.area].rt.scene.hotspots.find(function (x) { return x.id === t.target; });
++      const hs = ensureArea(t.area).rt.scene.hotspots.find(function (x) { return x.id === t.target; });
+       if (!hs) return;
+-      goTo(t.area, hs.pos, t.target);
++      goTo(t.area, hs.pos, t.target, hs.stand);
+     });
+   }
+ 
+@@ -281,10 +361,11 @@ const R = 0.38;
+       if (vTmp.z > -0.3) { out.push({ id: m.id, show: false }); continue; }
+       vTmp.applyMatrix4(camera.projectionMatrix);
+       const show = !hideAll && Math.abs(vTmp.x) < 1.02 && Math.abs(vTmp.y) < 1.02;
++      const dist = Math.hypot(player.x - m.pos[0], player.z - m.pos[2]);
+       out.push({
+         id: m.id, show: show, found: m.found,
+         x: (vTmp.x * 0.5 + 0.5) * w, y: (-vTmp.y * 0.5 + 0.5) * hh,
+-        near: Math.hypot(player.x - m.pos[0], player.z - m.pos[2]) < m.r
++        near: dist < m.r, far: m.kind !== 'task' && dist > 8.5
+       });
+     }
+     ui.updateMarkers(out);
+@@ -310,7 +391,7 @@ const R = 0.38;
+       daily: daily,
+       onDaily: function (id) {
+         ui.closeMap();
+-        const sp = SPOTS[id], hs = areas[sp.area].rt.scene.hotspots.find(function (x) { return x.id === sp.target; });
++        const sp = SPOTS[id], hs = ensureArea(sp.area).rt.scene.hotspots.find(function (x) { return x.id === sp.target; });
+         if (hs) goTo(sp.area, hs.pos, hs.id, hs.stand);
+       },
+       eggs: Object.keys(EGGS).map(function (id) { return { id: id, name: EGGS[id].name, found: !!game.state.eggs[id], hint: EGGS[id].hint }; }),
+@@ -361,14 +442,17 @@ const R = 0.38;
+     busy = true;
+     if (!keepPlan) plan = null;
+     ui.closeSheet();
+-    ui.fade(true);
++    ui.fade(true, '电梯运行中 · ' + AREAS[id].name);
+     setTimeout(function () {
+       showArea(id);
+       game.state.floorRides += 1;
+-      ui.fade(false);
+-      busy = false;
+-      ui.toast('已到达 ' + AREAS[id].name, 1800);
+-      if (done) done();
++      // 新楼层第一帧要编译着色器、上传网格：先在黑场里画一帧，再淡入，避免淡入时卡顿
++      setTimeout(function () {
++        ui.fade(false);
++        busy = false;
++        ui.toast('已到达 ' + AREAS[id].name, 1800);
++        if (done) done();
++      }, 220);
+     }, 460);
+   }
+ 
+@@ -439,7 +523,8 @@ const R = 0.38;
+     const res = game.choose(spotId, optionId);
+     if (!res) return;
+     const gain = gainText(res.gain);
+-    if (spotId === 'clockin') { playClockIn(function () { afterChoice(res, gain); }); return; }
++    // 打卡：先收起选项弹层，让人看得到工牌划过读卡器的那一下
++    if (spotId === 'clockin') { ui.closeSheet(); playClockIn(function () { afterChoice(res, gain); }); return; }
+     if (spotId === 'armor') fx.suit = 3.2;
+     if (spotId === 'hammer') { openHammerHold(res); return; }
+     afterChoice(res, gain);
+@@ -455,7 +540,7 @@ const R = 0.38;
+ 
+   // 打卡：工牌在读卡器上划过的动画
+   function playClockIn(done) {
+-    const card = areas.lobby.rt.card;
++    const card = ensureArea('lobby').rt.card;
+     if (!card) { finishClockIn(); if (done) done(); return; }
+     // 读卡器位置由大堂场景给出；沿读卡器所在台面的切向划卡
+     const cr = areas.lobby.rt.scene.cardReader || [0, 1.07, 1.05];
+@@ -626,11 +711,17 @@ const R = 0.38;
+     const speed = 3.4, accel = Math.min(1, dt * 10);
+     player.vx += ((fwx * my + rtx * mx) * speed - player.vx) * accel;
+     player.vz += ((fwz * my + rtz * mx) * speed - player.vz) * accel;
++    const px0 = player.x, pz0 = player.z;
+     const p = collide(player.x + player.vx * dt, player.z + player.vz * dt);
+     player.x = p[0]; player.z = p[1];
+     updateAuto(dt);
+ 
+-    camera.position.set(player.x, 1.62, player.z);
++    // 走路时一点点视点起伏（系统开了「减弱动态效果」就不加）
++    const spd = Math.hypot(player.x - px0, player.z - pz0) / dt;
++    bob.amp += (Math.min(1, spd / 3) - bob.amp) * Math.min(1, dt * 6);
++    bob.phase += spd * dt * 2.9;
++    const bobY = REDUCED_MOTION ? 0 : Math.sin(bob.phase) * 0.02 * bob.amp;
++    camera.position.set(player.x, 1.62 + bobY, player.z);
+     camera.rotation.set(player.pitch, player.yaw, 0);
+     camera.updateMatrixWorld();
+     const ar = cur();
+@@ -667,7 +758,7 @@ const R = 0.38;
+ 
+     if (hintTimer > 0) {
+       hintTimer -= dt;
+-      ui.hint('点待办或光标可以自动带路 · 拖动画面转视角 · 摇杆/WASD 自由走动');
++      ui.hint(FINE_POINTER ? '点光标自动带路 · 拖动转视角 · WASD 走动' : '点光标自动带路 · 拖动转视角 · 摇杆走动');
+       if (hintTimer <= 0) ui.hint(null);
+     }
+ 
+@@ -683,7 +774,7 @@ const R = 0.38;
+     if (controls.tap) { const tp = controls.tap; controls.tap = null; if (!ui.sheetOpen() && !ui.mapOpen()) handleTap(tp); }
+   }
+ 
+-  let last = performance.now(), acc = 0, frames = 0, low = 0, running = true;
++  let last = performance.now(), acc = 0, frames = 0, low = 0, high = 0, downs = 0, ups = 0, running = true, lastFps = 0;
+   function frame(now) {
+     if (!running) return;
+     requestAnimationFrame(frame);
+@@ -692,13 +783,28 @@ const R = 0.38;
+     if (dt > 0.1) dt = 0.1;
+     shared.uTime.value += dt;
+     if (mode === 'title') updateTitle(dt); else if (mode === 'play') updatePlay(dt);
++    renderer.info.reset();
++    renderer.setRenderTarget(null);
+     renderer.render(scene, camera);
++    if (glow && mode !== 'result') glow.render(scene, camera, glowGain);
+ 
+     acc += dt; frames++;
+     if (acc >= 1.5) {
+       const fps = frames / acc; acc = 0; frames = 0;
+-      if (fps < 24 && tier > 0) { low++; if (low >= 2) { tier--; low = 0; resize(); } } else low = 0;
+-      if (DEMO.showStats) {
++      // 自动画质：连续两个窗口低于 24 帧降一档（低于 15 帧直接降两档，弱机不用熬 9 秒）；
++      // 降过档之后如果连续 9 秒都在 50 帧以上，说明刚才只是编译着色器之类的瞬时卡顿，试着升回一档（最多两次）。
++      if (!tierLock && mode !== 'result') {
++        if (fps < 24 && tier > 0) {
++          low++; high = 0;
++          if (low >= 2) { tier = Math.max(0, tier - (fps < 15 ? 2 : 1)); low = 0; downs++; resize(); }
++        } else {
++          low = 0;
++          if (fps >= 50 && tier < TIERS.length - 1 && downs > 0 && ups < 2) { high++; if (high >= 6) { tier++; ups++; high = 0; resize(); } } else high = 0;
++        }
++      }
++      lastFps = fps;
++      // 帧率 / draw call 读数只在 ?debug=1 或 ?stats=1 时显示（原来对所有人常显）
++      if (DEMO.showStats && SHOW_STATS) {
+         const info = renderer.info.render;
+         ui.setStats(Math.round(fps) + ' FPS · ' + info.calls + ' DC · ' + Math.round(info.triangles / 1000) + 'k tris · 档位 ' + tier);
+       }
+@@ -715,6 +821,9 @@ const R = 0.38;
+   });
+   canvas.addEventListener('webglcontextrestored', function () {
+     if (lostCount > 2) return;
++    // 上下文恢复后 RT 里的内容都没了：环境反射缓存清空重抓
++    for (const k in envCache) { envCache[k].rt.dispose(); delete envCache[k]; }
++    captureEnv(mode === 'title' ? 'title' : curId);
+     running = true; last = performance.now(); requestAnimationFrame(frame);
+   });
+ 
+@@ -808,13 +917,29 @@ const R = 0.38;
+   }
+ 
+   resize();
+-  captureEnv();
++  applyLook(TITLE_LOOK);
++  captureEnv('title');
++  // 首屏先出画面，再建大堂；按钮在大堂就绪后才可点。其余两层排在空闲时段。
++  let profileText = '拖动旋转视角，双指缩放', lobbyReady = false, profileReady = false;
++  function maybeReady() { if (lobbyReady && profileReady) ui.ready(profileText); }
+   loadProfile().then(function (p) {
+     profileCache = p;
+     const days = p && p.days ? p.days : 0;
+-    ui.ready((days > 0 ? '已出勤 ' + days + ' 天 · ' : '') + '拖动旋转视角，双指缩放');
+-  }).catch(function () { ui.ready('拖动旋转视角，双指缩放'); });
+-  if (/[?&]debug=1/.test(location.search)) {
++    profileText = (days > 0 ? '已出勤 ' + days + ' 天 · ' : '') + '拖动旋转视角，双指缩放';
++  }).catch(function () { /* 用默认文案 */ }).then(function () { profileReady = true; maybeReady(); });
++  const idle = window.requestIdleCallback ? function (fn) { window.requestIdleCallback(fn, { timeout: 1500 }); } : function (fn) { setTimeout(fn, 350); };
++  function warmRest() {
++    const next = ORDER.find(function (id) { return !areas[id]; });
++    if (!next) return;
++    // 推近镜头的两秒里别建，免得动画卡顿
++    if (flyIn || busy) { setTimeout(warmRest, 900); return; }
++    idle(function () { if (!flyIn && !busy) ensureArea(next); setTimeout(warmRest, 250); });
++  }
++  setTimeout(function () {
++    ensureArea('lobby'); lobbyReady = true; maybeReady();
++    setTimeout(warmRest, 400);
++  }, 60);
++  if (DEBUG) {
+     window.__demo = {
+       // 调试：直接出一张「打满一天」的工牌，用来检查卡面排版
+       card: function (heroId) {
+@@ -845,7 +970,9 @@ const R = 0.38;
+       },
+       pose: function (x, z, yawDeg, pitchDeg) { player.x = x; player.z = z; player.yaw = yawDeg * Math.PI / 180; player.pitch = (pitchDeg || 0) * Math.PI / 180; player.vx = player.vz = 0; plan = null; },
+       area: function (id) { showArea(id); },
+-      state: function () { return { area: curId, mode: mode, x: player.x, z: player.z, tasks: game.state.tasks, eggs: Object.keys(game.state.eggs), plan: !!plan }; },
++      state: function () { return { area: curId, mode: mode, x: player.x, z: player.z, tasks: game.state.tasks, eggs: Object.keys(game.state.eggs), plan: !!plan, tier: tier, glow: !!glow, fps: Math.round(lastFps), stats: game.state.stats, built: Object.keys(areas) }; },
++      orbit: function (az, el, r) { orbit.az = az; if (el !== undefined) orbit.el = el; if (r !== undefined) orbit.r = r; },
++      look: function (exposure, glowK) { if (exposure) shared.uExposure.value = exposure; if (glowK !== undefined) glowGain = glowK; },
+       dbg: { scene: scene, areas: areas, renderer: renderer, shared: shared, camera: camera },
+       probe: function () {
+         const a = cur(), out = [];
+diff --git a/src/runtime/post.js b/src/runtime/post.js
+new file mode 100644
+index 0000000..641e678
+--- /dev/null
++++ b/src/runtime/post.js
+@@ -0,0 +1,127 @@
++// 辉光（bloom）：不改主渲染路径。
++// 主画面照旧直接画进默认帧缓冲（移动端 tile GPU 上默认帧缓冲的 MSAA 几乎免费，
++// 自建多重采样 RT 反而要显式 resolve，又慢又占显存），辉光另走一条 1/4 分辨率的小管线：
++//   1) 用 GLOW 图层把「发光体 + 黑色遮挡体」画进 1/4 分辨率 RT（遮挡体是整间屋子合并成的一个网格，1 次 draw call）
++//   2) 亮度阈值 + 两级降采样高斯模糊（1/8、1/16）
++//   3) 一张全屏三角形以叠加混合盖到主画面上
++// 全程 8 位 RT，不依赖浮点纹理扩展；额外显存 < 1.5MiB，额外 draw call ≈ 发光材质数 + 8。
++import * as THREE from 'three';
++import { shared } from './gfx.js';
++
++export const GLOW_LAYER = 1;
++
++const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
++
++function pass(fragment, uniforms, extra) {
++  return new THREE.ShaderMaterial(Object.assign({
++    uniforms: uniforms, vertexShader: VS, fragmentShader: 'precision highp float; varying vec2 vUv;\n' + fragment,
++    depthTest: false, depthWrite: false
++  }, extra || {}));
++}
++
++export function createGlow(renderer) {
++  const rtOpt = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false };
++  const rtScene = new THREE.WebGLRenderTarget(4, 4, Object.assign({}, rtOpt, { depthBuffer: true }));
++  const a1 = new THREE.WebGLRenderTarget(4, 4, rtOpt), b1 = new THREE.WebGLRenderTarget(4, 4, rtOpt);
++  const a2 = new THREE.WebGLRenderTarget(4, 4, rtOpt), b2 = new THREE.WebGLRenderTarget(4, 4, rtOpt);
++
++  // 全屏三角形
++  const tri = new THREE.BufferGeometry();
++  tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
++  tri.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
++  const quad = new THREE.Mesh(tri, null);
++  quad.frustumCulled = false;
++  const qScene = new THREE.Scene(); qScene.add(quad);
++  const qCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
++
++  // 阈值 + 2x2 降采样（软膝，避免亮度一过线就突然炸开）
++  const mBright = pass(
++    'uniform sampler2D uMap; uniform vec2 uTexel; uniform float uThreshold; uniform float uKnee;\n' +
++    'vec3 pick(vec2 uv){ vec3 c = texture2D(uMap, uv).rgb; float l = max(c.r, max(c.g, c.b)); float w = smoothstep(uThreshold - uKnee, uThreshold + uKnee, l); return c * w; }\n' +
++    'void main(){ vec2 d = uTexel * 0.5; vec3 c = pick(vUv + vec2(-d.x, -d.y)) + pick(vUv + vec2(d.x, -d.y)) + pick(vUv + vec2(-d.x, d.y)) + pick(vUv + vec2(d.x, d.y)); gl_FragColor = vec4(c * 0.25, 1.0); }',
++    { uMap: { value: null }, uTexel: { value: new THREE.Vector2() }, uThreshold: { value: 0.62 }, uKnee: { value: 0.2 } });
++  // 9 抽头高斯，用 5 次双线性采样完成
++  const mBlur = pass(
++    'uniform sampler2D uMap; uniform vec2 uDir;\n' +
++    'void main(){ vec3 c = texture2D(uMap, vUv).rgb * 0.227027;\n' +
++    ' c += (texture2D(uMap, vUv + uDir * 1.384615).rgb + texture2D(uMap, vUv - uDir * 1.384615).rgb) * 0.316216;\n' +
++    ' c += (texture2D(uMap, vUv + uDir * 3.230769).rgb + texture2D(uMap, vUv - uDir * 3.230769).rgb) * 0.070270;\n' +
++    ' gl_FragColor = vec4(c, 1.0); }',
++    { uMap: { value: null }, uDir: { value: new THREE.Vector2() } });
++  const mDown = pass(
++    'uniform sampler2D uMap; uniform vec2 uTexel;\n' +
++    'void main(){ vec2 d = uTexel * 0.5; vec3 c = texture2D(uMap, vUv + vec2(-d.x, -d.y)).rgb + texture2D(uMap, vUv + vec2(d.x, -d.y)).rgb + texture2D(uMap, vUv + vec2(-d.x, d.y)).rgb + texture2D(uMap, vUv + vec2(d.x, d.y)).rgb; gl_FragColor = vec4(c * 0.25, 1.0); }',
++    { uMap: { value: null }, uTexel: { value: new THREE.Vector2() } });
++  const mComp = pass(
++    'uniform sampler2D uNear; uniform sampler2D uFar; uniform float uGain;\n' +
++    'void main(){ vec3 c = texture2D(uNear, vUv).rgb * 0.4 + texture2D(uFar, vUv).rgb * 0.5; gl_FragColor = vec4(c * uGain, 1.0); }',
++    { uNear: { value: a1.texture }, uFar: { value: a2.texture }, uGain: { value: 1.0 } },
++    { transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
++
++  let W = 0, H = 0;
++  function setSize(bw, bh) {
++    // 以主画面的 1/4 为基准，长边不超过 480，够用且省
++    let w = Math.max(32, Math.round(bw / 4)), h = Math.max(32, Math.round(bh / 4));
++    const k = Math.min(1, 480 / Math.max(w, h));
++    w = Math.max(32, Math.round(w * k)); h = Math.max(32, Math.round(h * k));
++    if (w === W && h === H) return;
++    W = w; H = h;
++    rtScene.setSize(w, h);
++    const w1 = Math.max(16, w >> 1), h1 = Math.max(16, h >> 1), w2 = Math.max(8, w >> 2), h2 = Math.max(8, h >> 2);
++    a1.setSize(w1, h1); b1.setSize(w1, h1); a2.setSize(w2, h2); b2.setSize(w2, h2);
++  }
++
++  function run(mat, target) {
++    quad.material = mat;
++    renderer.setRenderTarget(target);
++    renderer.render(qScene, qCam);
++  }
++
++  const resKeep = new THREE.Vector2();
++  // 在主画面画完之后调用：scene / camera 与主画面相同
++  function render(scene, camera, gain) {
++    if (!W) return;
++    // 1) 发光体进小 RT（暗角与颗粒按小 RT 的尺寸算；颗粒关掉，否则会被模糊成脏斑）
++    resKeep.copy(shared.uRes.value);
++    const grain = shared.uGrain.value;
++    shared.uRes.value.set(W, H); shared.uGrain.value = 0; shared.uGlowPass.value = 1;
++    const mask = camera.layers.mask;
++    camera.layers.set(GLOW_LAYER);
++    renderer.setRenderTarget(rtScene);
++    renderer.render(scene, camera);
++    camera.layers.mask = mask;
++    shared.uRes.value.copy(resKeep); shared.uGrain.value = grain; shared.uGlowPass.value = 0;
++
++    // 2) 阈值降采样 + 两级模糊
++    mBright.uniforms.uMap.value = rtScene.texture; mBright.uniforms.uTexel.value.set(1 / W, 1 / H);
++    run(mBright, a1);
++    mBlur.uniforms.uMap.value = a1.texture; mBlur.uniforms.uDir.value.set(1 / a1.width, 0); run(mBlur, b1);
++    mBlur.uniforms.uMap.value = b1.texture; mBlur.uniforms.uDir.value.set(0, 1 / a1.height); run(mBlur, a1);
++    mDown.uniforms.uMap.value = a1.texture; mDown.uniforms.uTexel.value.set(1 / a1.width, 1 / a1.height); run(mDown, a2);
++    mBlur.uniforms.uMap.value = a2.texture; mBlur.uniforms.uDir.value.set(1 / a2.width, 0); run(mBlur, b2);
++    mBlur.uniforms.uMap.value = b2.texture; mBlur.uniforms.uDir.value.set(0, 1 / a2.height); run(mBlur, a2);
++
++    // 3) 叠加到主画面（不清屏）
++    mComp.uniforms.uGain.value = gain === undefined ? 1 : gain;
++    const ac = renderer.autoClear;
++    renderer.autoClear = false;
++    run(mComp, null);
++    renderer.autoClear = ac;
++  }
++
++  function dispose() {
++    rtScene.dispose(); a1.dispose(); b1.dispose(); a2.dispose(); b2.dispose();
++    tri.dispose(); mBright.dispose(); mBlur.dispose(); mDown.dispose(); mComp.dispose();
++    W = H = 0;
++  }
++
++  return { setSize: setSize, render: render, dispose: dispose, bright: mBright };
++}
++
++// 黑色遮挡材质：辉光图层里所有不发光的东西都用它，只负责挡住后面的光
++export function occluderMaterial() {
++  return new THREE.ShaderMaterial({
++    vertexShader: 'void main(){ gl_Position = projectionMatrix * viewMatrix * (modelMatrix * vec4(position, 1.0)); }',
++    fragmentShader: 'precision mediump float; void main(){ gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); }'
++  });
++}
+diff --git a/src/runtime/ui.js b/src/runtime/ui.js
+index f86dcdd..6cbfab1 100644
+--- a/src/runtime/ui.js
++++ b/src/runtime/ui.js
+@@ -28,7 +28,8 @@ export function createUI() {
+     result: $('result'), card: $('card'), share: $('share-text'), save: $('save'), post: $('post'),
+     again: $('again'), resultStatus: $('result-status'),
+     fallback: $('fallback'), fallbackDesc: $('fallback-desc'), fallbackCard: $('fallback-card'),
+-    fade: $('fade'), stats: $('stats')
++    fade: $('fade'), fadeText: $('fade-text'), stats: $('stats'),
++    todo: $('todo'), todoNext: $('todo-next'), todoNextLabel: $('todo-next-label'), todoNextGo: $('todo-next-go'), todoToggle: $('todo-toggle')
+   };
+   let toastTimer = 0;
+   const markerEls = {};
+@@ -39,7 +40,7 @@ export function createUI() {
+     el.result.hidden = phase !== 'result';
+     el.fallback.hidden = phase !== 'fallback';
+     el.markers.hidden = phase !== 'lobby';
+-    if (phase !== 'lobby') { el.map.hidden = true; }
++    if (phase !== 'lobby') { el.map.hidden = true; el.toast.hidden = true; clearTimeout(toastTimer); }
+   }
+ 
+   function ready(statusText) {
+@@ -48,25 +49,48 @@ export function createUI() {
+     el.titleStatus.textContent = statusText;
+   }
+ 
++  // 待办面板：默认收成一行，只显示「下一件事」
++  let nextGo = null;
++  function setTodoOpen(open) {
++    el.todo.classList.toggle('is-collapsed', !open);
++    el.todoToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
++    el.todoToggle.setAttribute('aria-label', open ? '收起今日待办' : '展开今日待办');
++  }
++  el.todoToggle.addEventListener('click', function () { setTodoOpen(el.todo.classList.contains('is-collapsed')); });
++  el.todoNext.addEventListener('click', function () { if (nextGo) nextGo(); });
++
+   // 待办：每一条都可点击，点击后由外部执行「一键前往」
+   function renderTodo(todo, tasks, onGo) {
+     el.todoList.textContent = '';
+-    let done = 0;
++    let done = 0, next = null;
+     for (const t of todo) {
+       const isDone = !!tasks[t.id];
+-      if (isDone) done++;
++      if (isDone) done++; else if (!next) next = t;
+       const b = h('button', { type: 'button', className: 'todo__item' + (isDone ? ' is-done' : '') }, [
+         h('span', { className: 'todo__dot' }),
+         h('span', { className: 'todo__label', text: t.label }),
+         h('span', { className: 'todo__go', text: isDone ? '已完成' : (t.areaName ? '前往 ' + t.areaName : '前往') })
+       ]);
+-      b.addEventListener('click', function () { onGo(t.id); });
++      b.addEventListener('click', function () { setTodoOpen(false); onGo(t.id); });
+       el.todoList.appendChild(h('li', null, [b]));
+     }
+     el.todoCount.textContent = done + '/' + todo.length;
++    el.todo.classList.toggle('is-alldone', !next);
++    if (next) {
++      el.todoNextLabel.textContent = next.label;
++      el.todoNextGo.textContent = next.areaName ? '前往 ' + next.areaName : '前往';
++      nextGo = function () { setTodoOpen(false); onGo(next.id); };
++    } else {
++      el.todoNextLabel.textContent = '今日待办已全部完成';
++      el.todoNextGo.textContent = '下班打卡，领今日工牌';
++      nextGo = function () { el.leave.click(); };
++    }
+   }
+ 
++  let hintText = null;
+   function hint(text) {
++    if (text === hintText) return;   // 每帧都会被调用，文案没变就不碰 DOM
++    hintText = text;
+     if (!text) { el.hint.hidden = true; return; }
+     el.hint.hidden = false; el.hint.textContent = text;
+   }
+@@ -136,7 +160,10 @@ export function createUI() {
+     for (let i = 0; i < btns.length; i++) btns[i].classList.toggle('is-on', btns[i].getAttribute('data-style') === id);
+   }
+ 
+-  function fade(on) { el.fade.classList.toggle('is-on', !!on); }
++  function fade(on, text) {
++    if (on) el.fadeText.textContent = text || '';
++    el.fade.classList.toggle('is-on', !!on);
++  }
+   function setFloor(name) { el.floorTag.textContent = name; }
+ 
+   function showResult(shareText) {
+@@ -175,11 +202,22 @@ export function createUI() {
+     for (const m of list) {
+       const b = markerEls[m.id];
+       if (!b) continue;
+-      if (!m.show) { b.classList.add('is-off'); continue; }
+-      b.classList.remove('is-off');
+-      b.style.transform = 'translate(' + Math.round(m.x) + 'px,' + Math.round(m.y) + 'px)';
+-      b.classList.toggle('is-near', !!m.near);
+-      b.classList.toggle('is-found', !!m.found);
++      // 只在状态真的变了才写 DOM（原来每帧每个光标都改 5 次 class / style）
++      const st = b._st || (b._st = { off: null, x: -1, y: -1, near: null, found: null, far: null });
++      if (!m.show) { if (st.off !== true) { st.off = true; b.classList.add('is-off'); } continue; }
++      if (st.off !== false) { st.off = false; b.classList.remove('is-off'); }
++      const x = Math.round(m.x), y = Math.round(m.y);
++      if (x !== st.x || y !== st.y) { st.x = x; st.y = y; b.style.transform = 'translate(' + x + 'px,' + y + 'px)'; }
++      if (st.near !== !!m.near) { st.near = !!m.near; b.classList.toggle('is-near', st.near); }
++      if (st.found !== !!m.found) { st.found = !!m.found; b.classList.toggle('is-found', st.found); }
++      if (st.far !== !!m.far) { st.far = !!m.far; b.classList.toggle('is-far', st.far); }
++      // 标签贴边时往里推，别被屏幕边缘切掉
++      if (!st.far) {
++        if (!st.lw) st.lw = b.lastChild.offsetWidth || 0;
++        const half = st.lw / 2 + 6, vw = el.markers.parentNode.clientWidth || window.innerWidth;
++        const shift = x < half ? Math.round(half - x) : (x > vw - half ? Math.round(vw - half - x) : 0);
++        if (shift !== st.shift) { st.shift = shift; b.lastChild.style.marginLeft = shift + 'px'; }
++      }
+     }
+   }
+ 
+@@ -286,7 +324,7 @@ export function createUI() {
+     openSheet: openSheet, closeSheet: closeSheet, sheetOpen: sheetOpen, dialog: dialog,
+     fade: fade, setFloor: setFloor, choice: choice, setEntering: setEntering, setStyle: setStyle,
+     showResult: showResult, resultStatus: resultStatus, setStats: setStats, fallback: fallback,
+-    setMarkers: setMarkers, updateMarkers: updateMarkers,
++    setMarkers: setMarkers, updateMarkers: updateMarkers, setTodoOpen: setTodoOpen,
+     mapOpen: mapOpen, openMap: openMap, closeMap: closeMap, renderMap: renderMap
+   };
+ }
+diff --git a/src/runtime/world.js b/src/runtime/world.js
+index 6567f34..4ceec47 100644
+--- a/src/runtime/world.js
++++ b/src/runtime/world.js
+@@ -4,6 +4,7 @@
+ import * as THREE from 'three';
+ import { skyMaterial, facadeMaterial, groundMaterial, emissiveMaterial, logoMaterial } from './gfx.js';
+ import { LOGO_W, LOGO_H } from '../shared/logo.js';
++import { GLOW_LAYER } from './post.js';
+ 
+ function mulberry32(a) {
+   return function () {
+@@ -229,5 +230,8 @@ export function createWorld() {
+   beacon.position.set(-9, 282.5, 0); tower.add(beacon);
+   group.add(tower);
+ 
++  // 外景全部进辉光图层：天空的太阳、幕墙亮窗、灯带都靠亮度阈值筛出来
++  group.traverse(function (o) { o.layers.enable(GLOW_LAYER); });
++
+   return { group: group, tower: tower, sky: sky, city: city, ground: ground };
+ }
+diff --git a/src/shared/lounge.js b/src/shared/lounge.js
+index 4387312..108478d 100644
+--- a/src/shared/lounge.js
++++ b/src/shared/lounge.js
+@@ -11,6 +11,8 @@ export const AREA = { id: 'lounge', name: '顶层 · 休息区' };
+ // 本区域追加的材质（其余复用共享表）
+ export const MATS = {
+   ...BASE_MATS,
++  // 地板单独一个材质：拼条木地板贴图（原来和家具共用 wood，整片地面只有一层噪点，看不出是木地板）
++  woodFloor:  { albedo: [0.27, 0.155, 0.085], rough: 0.36, metal: 0.0, tex: 'planks', rep: 0.6, spec: 1.2 },
+   rugWool:    { albedo: [0.21, 0.115, 0.105], rough: 1.0, metal: 0.0, tex: 'fabric', rep: 2.4 },
+   leatherTan: { albedo: [0.35, 0.215, 0.115], rough: 0.55, metal: 0.0, tex: 'fabric', rep: 3 }
+ };
+@@ -21,8 +23,8 @@ export const ENV = makeEnv({ ambient: 0.06 });
+ export const ROOM = { x0: -12, x1: 12, z0: -9, z1: 9, h: 4.6 };
+ export const BOUNDS = { x0: -11.30, x1: 11.30, z0: -8.40, z1: 8.30 };
+ export const PLAYER_START = { x: 9.7, z: 4.6, yaw: 2.30 };
+-// 地面网格必须是 'wood' 部件里最先加入的 41x31 顶点，烘焙调试图才对得上
+-export const DEBUG_FLOOR = { part: 'wood', w: 41, h: 31 };
++// 地面网格必须是 'woodFloor' 部件里最先加入的 41x31 顶点，烘焙调试图才对得上
++export const DEBUG_FLOOR = { part: 'woodFloor', w: 41, h: 31 };
+ 
+ // ---------------- 关键坐标 ----------------
+ const BAR = { x0: -11.65, x1: -4.55, zF: -8.26, zB: -8.72, top: 1.11 };
+@@ -213,8 +215,8 @@ export function build() {
+   const R = ROOM, W = R.x1 - R.x0, D = R.z1 - R.z0, H = R.h;
+ 
+   // ---------------- 地面 ----------------
+-  // 必须是 'wood' 部件的第一个几何（DEBUG_FLOOR 依赖它）
+-  k.grid('wood', [R.x0, 0, R.z1], [W, 0, 0], [0, 0, -D], 40, 30);
++  // 必须是 'woodFloor' 部件的第一个几何（DEBUG_FLOOR 依赖它）
++  k.grid('woodFloor', [R.x0, 0, R.z1], [W, 0, 0], [0, 0, -D], 40, 30);
+   // 四周石材镶边
+   flatUp(k, 'inlay', R.x0, R.z0, R.x0 + 0.34, R.z1, 0.006, 0.6);
+   flatUp(k, 'inlay', R.x1 - 0.34, R.z0, R.x1, R.z1, 0.006, 0.6);
+diff --git a/src/style.css b/src/style.css
+index df9063f..e9da132 100644
+--- a/src/style.css
++++ b/src/style.css
+@@ -176,7 +176,7 @@ button { font-family: inherit; color: inherit; }
+ @keyframes sheen { from { transform: translateX(0); } to { transform: translateX(360%); } }
+ 
+ /* ---------- HUD ---------- */
+-#hud { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; }
++#hud { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; z-index: 4; }
+ .hud__top { position: absolute; left: 14px; top: var(--top); display: flex; }
+ .chip {
+   display: inline-flex; align-items: center; margin: 0 8px 0 0; padding: 7px 12px; border: 1px solid var(--line); border-radius: 20px;
+@@ -187,17 +187,37 @@ button { font-family: inherit; color: inherit; }
+ .chip--btn:active { background: rgba(127, 227, 255, 0.14); }
+ 
+ .panel {
+-  position: absolute; left: 14px; top: calc(var(--top) + 44px); width: 232px; padding: 12px 12px 10px;
++  position: absolute; left: 14px; top: calc(var(--top) + 44px); width: 272px; max-width: calc(100% - 28px); padding: 0; overflow: hidden;
+   background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); pointer-events: auto;
+   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+ }
++/* 待办默认收成一行「下一件事」，点文字直接带路，点右侧计数展开完整清单 —— 把屏幕还给 3D 场景 */
++.panel__bar { display: flex; align-items: stretch; min-height: 50px; }
++.next { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; padding: 8px 8px 8px 13px; border: 0; background: transparent; text-align: left; }
++.next:active { background: rgba(127, 227, 255, 0.12); }
++.next__dot { flex: 0 0 auto; width: 10px; height: 10px; margin-right: 11px; border: 1px solid var(--accent); border-radius: 50%; box-shadow: 0 0 8px var(--accent); }
++.panel.is-alldone .next__dot { background: var(--accent); }
++.next__main { display: block; min-width: 0; }
++.next__label { display: block; font-size: 13px; line-height: 1.35; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
++.next__go { display: block; margin-top: 2px; font-size: 10px; letter-spacing: 0.14em; color: var(--accent); }
++.next__go::after { content: " →"; }
++.next__toggle {
++  flex: 0 0 auto; display: flex; align-items: center; min-width: 58px; justify-content: center; padding: 0 11px 0 10px;
++  border: 0; border-left: 1px solid var(--line); background: transparent; color: var(--dim);
++  font-size: 11px; letter-spacing: 0.06em; font-variant-numeric: tabular-nums;
++}
++.next__toggle:active { background: rgba(127, 227, 255, 0.12); }
++.next__toggle svg { margin-left: 6px; transition: transform 0.2s ease; }
++.panel:not(.is-collapsed) .next__toggle svg { transform: rotate(180deg); }
++.panel__body { padding: 8px 10px 10px; border-top: 1px solid var(--line); }
++.panel.is-collapsed .panel__body { display: none; }
+ @supports ((-webkit-backdrop-filter: blur(2px)) or (backdrop-filter: blur(2px))) {
+   .panel, .chip, .hint, .toast { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+ }
+ .panel__title { margin: 14px 0 8px; font-size: 11px; letter-spacing: 0.22em; color: var(--accent); }
+ .panel__title:first-child { margin-top: 0; }
+ .panel__count { float: right; color: var(--faint); letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+-.todo { margin: 0 0 8px; padding: 0; list-style: none; }
++.todo { margin: 0 0 6px; padding: 0; list-style: none; }
+ .todo li { margin: 0 0 4px; }
+ .todo__item {
+   display: block; width: 100%; padding: 8px 8px 8px 26px; border: 1px solid transparent; border-radius: var(--r-md);
+@@ -214,8 +234,8 @@ button { font-family: inherit; color: inherit; }
+ .todo__item.is-done .todo__go::after { content: ""; }
+ 
+ .hint {
+-  position: absolute; left: 50%; bottom: calc(var(--sab) + 200px); transform: translateX(-50%);
+-  margin: 0; padding: 7px 14px; max-width: 84%; font-size: 13px; text-align: center; line-height: 1.5;
++  position: absolute; left: 50%; bottom: calc(var(--sab) + 204px); transform: translateX(-50%);
++  margin: 0; padding: 6px 14px; max-width: 88%; font-size: 12px; text-align: center; line-height: 1.5; white-space: nowrap;
+   background: var(--panel); border: 1px solid var(--line); border-radius: 18px; color: var(--dim);
+ }
+ .act {
+@@ -268,6 +288,10 @@ button { font-family: inherit; color: inherit; }
+ .mk--spot .mk__ring { border-style: dashed; box-shadow: none; }
+ .mk--egg { color: var(--warn); }
+ .mk--elevator { color: #ffffff; }
++/* 远处的日常 / 彩蛋只留一个点，走近了才出标签，避免一屏标签叠在一起 */
++.mk.is-far .mk__label { display: none; }
++.mk.is-far .mk__ring { left: -11px; top: -11px; width: 22px; height: 22px; animation: none; opacity: 0.7; }
++.mk.is-far .mk__core { left: -3px; top: -3px; width: 6px; height: 6px; }
+ .mk.is-found { opacity: 0.42; }
+ .mk.is-found .mk__ring { animation: none; }
+ .mk.is-near .mk__label { background: currentColor; color: #04121c; font-weight: 700; }
+@@ -279,10 +303,12 @@ button { font-family: inherit; color: inherit; }
+ 
+ /* ---------- 浮层 ---------- */
+ .toast {
+-  position: absolute; left: 50%; top: calc(var(--top) + 214px); transform: translateX(-50%);
+-  margin: 0; padding: 10px 16px; max-width: 86%; font-size: 14px; line-height: 1.5; text-align: center;
++  position: absolute; left: 50%; top: calc(var(--top) + 108px); transform: translateX(-50%);
++  margin: 0; padding: 9px 16px; width: max-content; max-width: 86%; font-size: 13px; line-height: 1.5; text-align: center;
+   background: rgba(6, 12, 20, 0.9); border: 1px solid var(--line); border-radius: var(--r-md); z-index: 5;
++  animation: toast-in 0.22s ease-out;
+ }
++@keyframes toast-in { from { opacity: 0; transform: translate(-50%, -6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+ .sheet {
+   position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; max-height: 82%; overflow-y: auto;
+   padding: 18px 20px calc(var(--sab) + 22px);
+@@ -380,9 +406,11 @@ button { font-family: inherit; color: inherit; }
+ .screen--fallback { justify-content: center; background: #04070c; pointer-events: auto; }
+ .screen--fallback .title__foot { margin-top: 28px; }
+ 
+-.fade { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: #000; opacity: 0; pointer-events: none; z-index: 9; transition: opacity 0.45s linear; }
++.fade { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: #000; opacity: 0; pointer-events: none; z-index: 9; transition: opacity 0.45s linear; display: flex; align-items: center; justify-content: center; }
++.fade__text { margin: 0; padding: 0 24px; text-align: center; font-size: 13px; letter-spacing: 0.3em; color: var(--accent); opacity: 0.9; }
++.fade__text:empty { display: none; }
+ .fade.is-on { opacity: 1; }
+ @media (prefers-reduced-motion: reduce) {
+   .fade, .brand, .title__foot, .scrim, .frame { transition: none; }
+-  .btn--primary::after, .mk__ring, .holo__scan { animation: none; }
++  .btn--primary::after, .mk__ring, .holo__scan, .toast { animation: none; }
+ }
+diff --git a/tools/dbg-card.mjs b/tools/dbg-card.mjs
+index cc29ae3..62800a7 100644
+--- a/tools/dbg-card.mjs
++++ b/tools/dbg-card.mjs
+@@ -1,7 +1,7 @@
+ import puppeteer from 'puppeteer-core';
+ import { resolve } from 'node:path';
+ const browser = await puppeteer.launch({
+-  executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
++  executablePath: process.env.CHROME_PATH || (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/chromium'),
+   headless: 'new',
+   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', '--no-sandbox', '--allow-file-access-from-files']
+ });
+diff --git a/tools/dbg-sheet.mjs b/tools/dbg-sheet.mjs
+index 7305183..7ad4706 100644
+--- a/tools/dbg-sheet.mjs
++++ b/tools/dbg-sheet.mjs
+@@ -1,7 +1,7 @@
+ import puppeteer from 'puppeteer-core';
+ import { resolve } from 'node:path';
+ const browser = await puppeteer.launch({
+-  executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
++  executablePath: process.env.CHROME_PATH || (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/chromium'),
+   headless: 'new',
+   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', '--no-sandbox', '--allow-file-access-from-files']
+ });
+diff --git a/tools/dbg-styles.mjs b/tools/dbg-styles.mjs
+index 57fd606..89d13f9 100644
+--- a/tools/dbg-styles.mjs
++++ b/tools/dbg-styles.mjs
+@@ -1,7 +1,7 @@
+ import puppeteer from 'puppeteer-core';
+ import { resolve } from 'node:path';
+ const browser = await puppeteer.launch({
+-  executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
++  executablePath: process.env.CHROME_PATH || (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/chromium'),
+   headless: 'new',
+   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', '--no-sandbox', '--allow-file-access-from-files']
+ });
+diff --git a/tools/dbg-title.mjs b/tools/dbg-title.mjs
+index 06585a9..f42feb4 100644
+--- a/tools/dbg-title.mjs
++++ b/tools/dbg-title.mjs
+@@ -1,29 +1,25 @@
++// 首屏出图：node tools/dbg-title.mjs [az 列表，逗号分隔]   例：node tools/dbg-title.mjs 0.62,1.5,-0.6,2.6
+ import puppeteer from 'puppeteer-core';
++import { mkdirSync } from 'node:fs';
+ import { resolve } from 'node:path';
+-const url = 'file://' + resolve('dist/index.html') + '?debug=1';
++const out = resolve(process.env.OUT || 'debug'); mkdirSync(out, { recursive: true });
++const azs = (process.argv[2] || '0.62').split(',').map(Number);
+ const browser = await puppeteer.launch({
+-  executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
++  executablePath: process.env.CHROME_PATH || (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/chromium'),
+   headless: 'new',
+   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', '--no-sandbox', '--allow-file-access-from-files']
+ });
+ const page = await browser.newPage();
+ await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1.5, isMobile: true, hasTouch: true });
+-const logs = [];
+-page.on('console', (m) => logs.push('[' + m.type() + '] ' + m.text()));
+-page.on('pageerror', (e) => logs.push('[pageerror] ' + e.message));
+-await page.goto(url, { waitUntil: 'load' });
++page.on('pageerror', (e) => console.log('[pageerror]', e.message));
++page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log('[' + m.type() + ']', m.text()); });
++await page.goto('file://' + resolve('dist/index.html') + '?debug=1&q=' + (process.env.Q || '3'), { waitUntil: 'load' });
+ await page.waitForFunction(() => { const b = document.getElementById('start'); return b && !b.disabled; }, { timeout: 90000 });
+-await new Promise((r) => setTimeout(r, 2500));
+-const info = await page.evaluate(() => {
+-  const d = window.__demo;
+-  const st = d && d.state ? d.state() : null;
+-  const c = document.getElementById('gl');
+-  return { st, w: c.width, h: c.height };
+-});
+-console.log(JSON.stringify(info));
+-// 隐藏 UI，只看 3D
+-await page.evaluate(() => { document.getElementById('title').style.display = 'none'; });
+-await new Promise((r) => setTimeout(r, 600));
+-await page.screenshot({ path: 'debug/dbg-3d.png' });
+-console.log(logs.filter((l) => l.indexOf('warn') < 0).join('\n'));
++for (const az of azs) {
++  await page.evaluate((a) => window.__demo.orbit(a), az);
++  await new Promise((r) => setTimeout(r, 900));
++  if (process.env.HIDE_UI) await page.evaluate(() => { document.getElementById('title').style.visibility = 'hidden'; });
++  await page.screenshot({ path: out + '/title-' + String(az).replace('.', '_') + '.png' });
++  console.log('shot title az', az);
++}
+ await browser.close();
+diff --git a/tools/diag.mjs b/tools/diag.mjs
+index 14259da..ca33438 100644
+--- a/tools/diag.mjs
++++ b/tools/diag.mjs
+@@ -1,7 +1,7 @@
+ import puppeteer from 'puppeteer-core';
+ import { resolve } from 'node:path';
+ const browser = await puppeteer.launch({
+-  executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
++  executablePath: process.env.CHROME_PATH || (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/chromium'),
+   headless: 'new',
+   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', '--no-sandbox', '--allow-file-access-from-files']
+ });
+diff --git a/tools/floor.mjs b/tools/floor.mjs
+index 7b9f803..034e5f1 100644
+--- a/tools/floor.mjs
++++ b/tools/floor.mjs
+@@ -3,7 +3,7 @@ import puppeteer from 'puppeteer-core';
+ import { resolve } from 'node:path';
+ const dpr = parseFloat(process.argv[2] || '1');
+ const browser = await puppeteer.launch({
+-  executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
++  executablePath: process.env.CHROME_PATH || (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/chromium'),
+   headless: 'new',
+   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', '--no-sandbox', '--allow-file-access-from-files']
+ });
+diff --git a/tools/floor2.mjs b/tools/floor2.mjs
+index 53baa94..378388a 100644
+--- a/tools/floor2.mjs
++++ b/tools/floor2.mjs
+@@ -3,7 +3,7 @@ import puppeteer from 'puppeteer-core';
+ import { resolve } from 'node:path';
+ const dpr = parseFloat(process.argv[2] || '1');
+ const browser = await puppeteer.launch({
+-  executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
++  executablePath: process.env.CHROME_PATH || (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/chromium'),
+   headless: 'new',
+   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', '--no-sandbox', '--allow-file-access-from-files']
+ });
+diff --git a/tools/floor3.mjs b/tools/floor3.mjs
+index 8ef89cc..8f865a3 100644
+--- a/tools/floor3.mjs
++++ b/tools/floor3.mjs
+@@ -3,7 +3,7 @@ import puppeteer from 'puppeteer-core';
+ import { resolve } from 'node:path';
+ const dpr = parseFloat(process.argv[2] || '1');
+ const browser = await puppeteer.launch({
+-  executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
++  executablePath: process.env.CHROME_PATH || (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/chromium'),
+   headless: 'new',
+   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', '--no-sandbox', '--allow-file-access-from-files']
+ });
+diff --git a/tools/floor4.mjs b/tools/floor4.mjs
+index 25d1806..a6bbfae 100644
+--- a/tools/floor4.mjs
++++ b/tools/floor4.mjs
+@@ -3,7 +3,7 @@ import puppeteer from 'puppeteer-core';
+ import { resolve } from 'node:path';
+ const dpr = parseFloat(process.argv[2] || '1.5');
+ const browser = await puppeteer.launch({
+-  executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
++  executablePath: process.env.CHROME_PATH || (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/chromium'),
+   headless: 'new',
+   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', '--no-sandbox', '--allow-file-access-from-files']
+ });
+diff --git a/tools/make-preview.mjs b/tools/make-preview.mjs
+new file mode 100644
+index 0000000..84f08d4
+--- /dev/null
++++ b/tools/make-preview.mjs
+@@ -0,0 +1,74 @@
++// 预览打包：把 dist/ 合成一个能直接双击打开的单文件 preview/index.html（样式、脚本、烘焙数据全部内联）。
++// 用法：
++//   node build.mjs && node tools/make-preview.mjs             只生成 preview/index.html
++//   node build.mjs && node tools/make-preview.mjs --publish   另外把 dist/ 原样发布到 here.now，打印可访问的链接
++//
++// 注意：单文件版是「给人预览用」的，和上传小红书的 dist/ 不是一回事 —— 它用了内联脚本，过不了平台审计，也不需要过。
++// 发布通道说明：here.now 是给 agent 用的静态托管，匿名发布不需要账号；匿名站点 24 小时后过期，
++// 打开返回的 claimUrl 用邮箱登录认领后变成永久站点（认领链接只返回一次，记在 preview/published.json 里，别提交进仓库）。
++// 发布的就是 dist/ 目录本身（多文件、无内联脚本），所以线上预览和平台包是同一份东西。
++// HERENOW_API_KEY=<key> 可以直接发到自己的账号下（永久）；HERENOW_SLUG + HERENOW_CLAIM_TOKEN 可以更新同一个匿名站点。
++import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync } from 'node:fs';
++
++const read = (f) => readFileSync('dist/' + f, 'utf8');
++const html = read('index.html');
++const css = read('style.css');
++const scripts = ['boot-guard.js', 'baked-lobby.js', 'baked-workshop.js', 'baked-lounge.js', 'app.js'].map(read);
++const safe = (js) => js.replace(/<\/script/gi, '<\\/script');
++
++function page(headExtra, bodyTail) {
++  // 替换串一律用函数返回：压缩后的 JS 里到处是 $&、$' 这类片段，直接当替换串会被 String.replace 当成占位符展开
++  let out = html.replace('<link rel="stylesheet" href="./style.css">', () => '<style>\n' + css + '\n' + headExtra + '</style>');
++  out = out.replace(/<script[^>]*src="\.\/[^"]+"[^>]*><\/script>\s*/g, '');
++  return out.replace('</body>', () => bodyTail + '\n</body>');
++}
++
++// ---------- 1) 单文件离线版 ----------
++mkdirSync('preview', { recursive: true });
++const single = page('', scripts.map((s) => '<script>\n' + safe(s) + '\n</script>').join('\n'));
++writeFileSync('preview/index.html', single);
++console.log('preview/index.html', Math.round(single.length / 1024) + ' KB');
++
++if (!process.argv.includes('--publish')) process.exit(0);
++
++// ---------- 2) 发布 dist/ 到 here.now ----------
++const BASE = 'https://here.now';
++const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', webp: 'image/webp', gif: 'image/gif', woff: 'font/woff' };
++const files = readdirSync('dist').filter((f) => statSync('dist/' + f).isFile() && f !== '.DS_Store').map((f) => ({
++  path: f, size: statSync('dist/' + f).size, contentType: TYPES[f.split('.').pop()] || 'application/octet-stream'
++}));
++const headers = { 'content-type': 'application/json', 'X-HereNow-Client': 'claude-code/direct-api' };
++if (process.env.HERENOW_API_KEY) headers.Authorization = 'Bearer ' + process.env.HERENOW_API_KEY;
++const slug0 = process.env.HERENOW_SLUG;
++const body = { files };
++if (slug0 && process.env.HERENOW_CLAIM_TOKEN) body.claimToken = process.env.HERENOW_CLAIM_TOKEN;
++async function call(method, url, payload) {
++  const r = await fetch(url, { method, headers, body: JSON.stringify(payload) });
++  const t = await r.text();
++  let j; try { j = JSON.parse(t); } catch (e) { throw new Error(method + ' ' + url + ' → ' + r.status + ' ' + t.slice(0, 300)); }
++  if (!r.ok) throw new Error(method + ' ' + url + ' → ' + r.status + ' ' + t.slice(0, 500));
++  return j;
++}
++const created = await call(slug0 ? 'PUT' : 'POST', BASE + '/api/v1/publish' + (slug0 ? '/' + slug0 : ''), body);
++const slug = created.slug || slug0;
++const up = created.upload || {};
++for (const u of (up.uploads || [])) {
++  const f = files.find((x) => x.path === u.path);
++  const r = await fetch(u.url, { method: u.method || 'PUT', headers: Object.assign({ 'Content-Type': f.contentType }, u.headers || {}), body: readFileSync('dist/' + u.path) });
++  if (!r.ok) throw new Error('upload ' + u.path + ' → ' + r.status + ' ' + (await r.text()).slice(0, 300));
++  console.log('uploaded', u.path, f.size);
++}
++const fin = await call('POST', up.finalizeUrl || (BASE + '/api/v1/publish/' + slug + '/finalize'), Object.assign({ versionId: up.versionId }, body.claimToken ? { claimToken: body.claimToken } : {}));
++// 更新已有匿名站点时接口不再返回认领链接和过期时间：沿用上一次记下的
++let prev = {};
++try { prev = JSON.parse(readFileSync('preview/published.json', 'utf8')); } catch (e) { /* 第一次发布 */ }
++if (prev.slug !== slug) prev = {};
++const out = {
++  siteUrl: fin.siteUrl || created.siteUrl || prev.siteUrl, slug: slug,
++  claimUrl: created.claimUrl || fin.claimUrl || prev.claimUrl || null,
++  claimToken: created.claimToken || process.env.HERENOW_CLAIM_TOKEN || prev.claimToken || null,
++  expiresAt: created.expiresAt || fin.expiresAt || prev.expiresAt || null, at: new Date().toISOString()
++};
++writeFileSync('preview/published.json', JSON.stringify(out, null, 2) + '\n');
++console.log('PREVIEW URL', out.siteUrl);
++if (out.claimUrl) console.log('CLAIM URL  ', out.claimUrl, '（匿名站点，过期时间 ' + out.expiresAt + '）');
+diff --git a/tools/probe.mjs b/tools/probe.mjs
+index af904f7..2fb49ba 100644
+--- a/tools/probe.mjs
++++ b/tools/probe.mjs
+@@ -1,7 +1,7 @@
+ import puppeteer from 'puppeteer-core';
+ import { resolve } from 'node:path';
+ const browser = await puppeteer.launch({
+-  executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
++  executablePath: process.env.CHROME_PATH || (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/chromium'),
+   headless: 'new',
+   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', '--no-sandbox', '--allow-file-access-from-files']
+ });
+diff --git a/tools/shot.mjs b/tools/shot.mjs
+index 716ed12..d979b6a 100644
+--- a/tools/shot.mjs
++++ b/tools/shot.mjs
+@@ -5,10 +5,11 @@ import { resolve } from 'node:path';
+ 
+ const scenario = process.argv[2] || 'title';
+ const filter = process.argv[3] || '';
+-const out = resolve('debug'); mkdirSync(out, { recursive: true });
+-const url = 'file://' + resolve('dist/index.html') + '?debug=1';
++const out = resolve(process.env.OUT || 'debug'); mkdirSync(out, { recursive: true });
++// URL=<地址> 可以改测别的入口（单文件预览包、线上预览链接）
++const url = (process.env.URL || 'file://' + resolve('dist/index.html')) + '?debug=1' + (process.env.Q ? '&q=' + process.env.Q : '') + (process.env.EXTRA || '');
+ const browser = await puppeteer.launch({
+-  executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
++  executablePath: process.env.CHROME_PATH || (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/chromium'),
+   headless: 'new',
+   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', '--no-sandbox', '--allow-file-access-from-files']
+ });
+@@ -94,7 +95,9 @@ if (scenario === 'flow') {
+   await pickChoice(0);
+   const okClock = await waitFor(() => window.__demo.state().tasks.clockin, 12000);
+   console.log('clockin:', okClock, JSON.stringify(await state()));
+-  await wait(600); await snap('03-after-clockin');
++  // 选完后弹层会先收起、播 0.9 秒划卡动画，再弹结果；等到「好的」出现再点
++  await waitFor(() => !document.getElementById('sheet').hidden && !!Array.from(document.querySelectorAll('#sheet button')).find((x) => x.textContent.indexOf('好的') >= 0), 8000);
++  await snap('03-after-clockin');
+   await clickText('好的'); await wait(400);   // 关掉结果弹窗，否则下一步的待办点击会被忽略
+   // 第二条：简报
+   await todo(1);
+@@ -131,6 +134,28 @@ if (scenario === 'flow') {
+   console.log('final:', JSON.stringify(await state()));
+ }
+ 
++// 第二天：结果页 → 再上一天班 → 重新打卡并做一个选择（曾经在这里因为状态没重置干净而抛异常）
++if (scenario === 'replay') {
++  const pick = async (i) => { await page.evaluate((k) => document.querySelectorAll('#sheet .choice')[k].click(), i); };
++  for (let day = 1; day <= 2; day++) {
++    await page.click('#start'); await wait(2800);
++    await page.evaluate(() => document.getElementById('todo-next').click());
++    const ok = await waitFor(() => !document.getElementById('sheet').hidden && document.querySelectorAll('#sheet .choice').length > 0, 40000);
++    await pick(day - 1);
++    const done = await waitFor(() => window.__demo.state().tasks.clockin, 12000);
++    console.log('day', day, 'sheet:', ok, 'clockin:', done, JSON.stringify((await state()).stats));
++    await waitFor(() => !document.getElementById('sheet').hidden && !!Array.from(document.querySelectorAll('#sheet button')).find((x) => x.textContent.indexOf('好的') >= 0), 8000);
++    await snap('replay-day' + day + '-dialog');
++    await clickText('好的'); await wait(300);
++    await page.evaluate(() => document.getElementById('todo-toggle').click()); await wait(200);
++    await snap('replay-day' + day + '-todo');
++    await page.evaluate(() => document.getElementById('leave').click()); await wait(1500);
++    await snap('replay-day' + day + '-result');
++    if (day === 1) { await page.evaluate(() => document.getElementById('again').click()); await wait(1500); await snap('replay-title'); }
++  }
++  console.log('replay final:', JSON.stringify(await state()));
++}
++
+ const stats = await page.evaluate(() => { const s = document.getElementById('stats'); return s.hidden ? null : s.textContent; });
+ console.log('stats:', stats);
+ console.log('logs:\n' + logs.slice(0, 40).join('\n'));

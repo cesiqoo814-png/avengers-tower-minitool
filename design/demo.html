@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>复仇者大厦 · 界面设计方案 demo</title>
+<link rel="stylesheet" href="./demo.css">
+</head>
+<body>
+<header id="bar">
+  <div class="bar__row">
+    <span class="bar__k">方案</span>
+    <button class="tab" data-d="a"><b>A</b> 全息管家</button>
+    <button class="tab" data-d="b"><b>B</b> 装甲涂装</button>
+    <button class="tab" data-d="c"><b>C</b> 电影片头</button>
+  </div>
+  <div class="bar__row">
+    <span class="bar__k">画面</span>
+    <button class="tab tab--s" data-s="title">开屏</button>
+    <button class="tab tab--s" data-s="hud">进入后</button>
+    <button class="tab tab--s" data-s="list">待办清单</button>
+    <button class="tab tab--s" data-s="choice">选择弹窗</button>
+    <button class="tab tab--s" data-s="result">结果反馈</button>
+  </div>
+  <p id="note" class="bar__note"></p>
+</header>
+
+<main id="stage">
+<div id="phone" data-d="a" data-s="title">
+  <div class="bg bg--title"></div>
+  <div class="bg bg--lobby"></div>
+  <div class="bg bg--desk"></div>
+
+  <!-- ====================================================================== -->
+  <!-- 方案 A · 全息管家：没有卡片和底板，只有发光的细线、环形刻度和读数           -->
+  <!-- ====================================================================== -->
+  <section class="scr dA s-title">
+    <div class="a-scrim a-scrim--t"></div><div class="a-scrim a-scrim--b"></div>
+    <div class="a-top">
+      <span class="a-sys"><i class="a-blink"></i>J.A.R.V.I.S. · STAFF UPLINK</span>
+      <span class="a-clock"><b class="js-clock">08:59:47</b> NYC</span>
+    </div>
+    <div class="a-rule a-rule--top"></div>
+
+    <div class="a-brand">
+      <p class="a-brand__en">AVENGERS TOWER</p>
+      <h1 class="a-brand__zh">复仇者大厦</h1>
+      <p class="a-brand__sub"><span>今日上班</span><i></i><em>DAY SHIFT · 001</em></p>
+      <p class="a-brand__desc">你是今天入职的见习特工。管家已经排好待办，走一圈，把活干完，领工牌下班。</p>
+    </div>
+
+    <div class="a-reticle" style="left:205px;top:366px">
+      <svg class="js-reticle" viewBox="-110 -110 220 220" width="220" height="220" aria-hidden="true"></svg>
+      <svg class="a-leader" viewBox="0 0 112 24" width="112" height="24" aria-hidden="true"><path d="M2 22 L22 2 L110 2" /></svg>
+      <div class="a-call">
+        <p class="a-call__k">TARGET LOCK</p>
+        <p class="a-call__v">结构完整度 <b>100%</b></p>
+        <p class="a-call__v">停机坪 <b>CLEAR</b></p>
+      </div>
+    </div>
+
+    <div class="a-foot">
+      <p class="a-sec"><b>01</b><span>身份登记</span><em>IDENTIFICATION</em><i></i></p>
+      <label class="a-field">
+        <span class="a-field__k">特工姓名</span>
+        <input class="a-field__in js-name" type="text" maxlength="8" placeholder="新同事" autocomplete="off">
+        <span class="a-field__n">0/8</span>
+        <i class="a-field__line"></i>
+      </label>
+      <ul class="a-read">
+        <li><span>能源 PWR</span><b>100%</b></li>
+        <li><span>警报 ALERT</span><b class="is-warn"><i class="a-tri"></i>橙色</b></li>
+        <li><span>编制 RANK</span><b>见习特工</b></li>
+      </ul>
+      <button class="a-cta cf js-go" data-to="hud" type="button">
+        <svg class="a-cta__ring" viewBox="-16 -16 32 32" width="32" height="32" aria-hidden="true"><circle r="13" /><circle r="8.5" class="d" /><circle r="3.2" class="f" /></svg>
+        <span class="a-cta__zh">打卡上班</span>
+        <span class="a-cta__en">ENGAGE</span>
+        <i class="a-cta__sweep"></i>
+      </button>
+      <p class="a-hint">拖动旋转视角 · 双指缩放</p>
+    </div>
+  </section>
+
+  <section class="scr dA s-hud s-list">
+    <div class="a-scrim a-scrim--hud"></div>
+    <div class="a-frame"><i></i></div>
+    <div class="a-hudtop">
+      <button class="a-nav cf" type="button"><svg viewBox="0 0 24 24" width="15" height="15"><path d="M12 3 21 12 12 21 3 12Z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 8.2 14 12 12 15.8 10 12Z" fill="currentColor"/></svg>导航</button>
+      <p class="a-floor"><b>1F</b><span>大堂</span><em>LOBBY</em></p>
+      <p class="a-hdg">HDG <b>000°</b> N</p>
+    </div>
+
+    <div class="a-mission js-go" data-to="list">
+      <svg class="a-mission__ring" viewBox="-18 -18 36 36" width="36" height="36" aria-hidden="true"><circle r="15" class="d" /><circle r="10" /><circle r="3" class="f" /></svg>
+      <div class="a-mission__main">
+        <p class="a-mission__k">任务 <b>01</b>/04 · MISSION</p>
+        <p class="a-mission__t">到前台刷工牌打卡</p>
+      </div>
+      <span class="a-mission__go">前往<i></i></span>
+      <div class="a-seg"><i class="is-on"></i><i></i><i></i><i></i></div>
+    </div>
+
+    <div class="a-say only-hud">
+      <p class="a-say__who"><span class="a-wave"><i></i><i></i><i></i><i></i><i></i></span>J.A.R.V.I.S.</p>
+      <p class="a-say__t">欢迎入职。点上面的任务可以直接带路，先去前台打个卡。</p>
+    </div>
+
+    <div class="a-list only-list">
+      <p class="a-list__h"><span>今日任务</span><em>MISSIONS · 00/04</em></p>
+      <ol class="a-list__ol">
+        <li class="is-cur js-go" data-to="choice"><b>01</b><div><p>到前台刷工牌打卡</p><span>1F 大堂 · 前往</span></div></li>
+        <li><b>02</b><div><p>去全息简报台听今日简报</p><span>1F 大堂</span></div></li>
+        <li><b>03</b><div><p>去战甲工坊给战甲做诊断</p><span>B1 战甲工坊</span></div></li>
+        <li><b>04</b><div><p>举锤挑战</p><span>顶层 休息区</span></div></li>
+      </ol>
+      <button class="a-off cf" type="button"><span>下班打卡</span><em>OFF DUTY</em></button>
+    </div>
+
+    <div class="a-mk a-mk--task" style="left:42px;top:427px"><i></i><p><b>前台 · 刷工牌打卡</b><span>06 M</span></p></div>
+    <div class="a-mk a-mk--task a-mk--r" style="left:195px;top:442px"><i></i><p><b>全息简报台</b><span>07 M</span></p></div>
+    <div class="a-mk a-mk--egg" style="left:195px;top:316px"><i></i></div>
+
+    <p class="a-tip only-hud">拖动画面转视角 · 摇杆走动</p>
+    <div class="a-stick"><i></i></div>
+  </section>
+
+  <section class="scr dA s-choice s-result">
+    <div class="a-sheet">
+      <div class="a-sheet__edge"><i></i></div>
+      <div class="a-sheet__head">
+        <p class="a-say__who"><span class="a-wave"><i></i><i></i><i></i><i></i><i></i></span>J.A.R.V.I.S.</p>
+        <p class="a-sheet__tag">前台打卡<em>CHECK-IN</em></p>
+      </div>
+
+      <div class="only-choice">
+        <p class="a-q">早上好。打卡有三种方式，你选哪种？</p>
+        <div class="a-opts">
+          <button class="a-opt cf js-go" data-to="result" type="button"><b>A</b><span>提前十分钟到，在门口等前台开门</span><i></i></button>
+          <button class="a-opt cf js-go" data-to="result" type="button"><b>B</b><span>准点刷工牌，一秒不差</span><i></i></button>
+          <button class="a-opt cf js-go" data-to="result" type="button"><b>C</b><span>踩着点冲进来，工牌差点没刷上</span><i></i></button>
+        </div>
+        <p class="a-foot2">每个选择都会计入今日属性，并影响工牌结局</p>
+      </div>
+
+      <div class="only-result">
+        <p class="a-q">提前到岗。前台说你比她来得还早。</p>
+        <p class="a-ok"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 2.5 20.5 7.2V16.8L12 21.5 3.5 16.8V7.2Z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 12.2 11 15 16.2 9.4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>打卡成功 <b>08:59</b></p>
+        <ul class="a-gain">
+          <li><span>战术<em>TACTICS</em></span><div class="a-cells"><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></div><b>+2</b></li>
+          <li><span>胆识<em>GRIT</em></span><div class="a-cells"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><b>+1</b></li>
+        </ul>
+        <button class="a-cta a-cta--s cf js-go" data-to="hud" type="button"><span class="a-cta__zh">继续</span><span class="a-cta__en">CONTINUE</span><i class="a-cta__sweep"></i></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================================================================== -->
+  <!-- 方案 B · 装甲涂装：枪灰色装甲板、热棒红、金色描线，界面像一件装备            -->
+  <!-- ====================================================================== -->
+  <section class="scr dB s-title">
+    <div class="b-scrim"></div>
+    <div class="b-brand">
+      <i class="b-brand__bar"></i>
+      <p class="b-brand__en">AVENGERS TOWER</p>
+      <h1 class="b-brand__zh">复仇者大厦</h1>
+      <p class="b-brand__tag"><span>今日上班</span><em>STAFF ACCESS · SHIFT 001</em></p>
+      <p class="b-brand__desc">你是今天入职的见习特工。管家已经排好待办，走一圈，把活干完，领工牌下班。</p>
+    </div>
+
+    <div class="b-plate b-plate--title">
+      <i class="b-plate__haz"></i>
+      <i class="b-rivet" style="left:10px;top:12px"></i><i class="b-rivet" style="right:10px;bottom:12px"></i>
+      <p class="b-plate__h"><b>01</b>签发工牌<em>BADGE ISSUE</em></p>
+      <div class="b-issue">
+        <div class="b-badge">
+          <i class="b-badge__slot"></i>
+          <p class="b-badge__top">STAFF</p>
+          <div class="b-badge__photo"><svg viewBox="0 0 40 44" width="40" height="44"><circle cx="20" cy="15" r="8" /><path d="M4 44c1-11 7-16 16-16s15 5 16 16Z" /></svg></div>
+          <p class="b-badge__name js-badge">新同事</p>
+          <p class="b-badge__lv">LV.1 见习特工</p>
+          <i class="b-badge__bar"></i>
+        </div>
+        <div class="b-form">
+          <label class="b-field">
+            <span class="b-field__k">工牌姓名<em>最多 8 字</em></span>
+            <input class="b-field__in js-name" type="text" maxlength="8" placeholder="新同事" autocomplete="off">
+          </label>
+          <ul class="b-stamps">
+            <li>能源 <b>100%</b></li>
+            <li class="is-warn">警报 <b>橙色</b></li>
+          </ul>
+        </div>
+      </div>
+      <button class="b-cta js-go" data-to="hud" type="button"><span>打卡上班</span><em><i></i><i></i><i></i></em></button>
+    </div>
+    <p class="b-hint">拖动旋转视角 · 双指缩放</p>
+  </section>
+
+  <section class="scr dB s-hud s-list">
+    <div class="b-hudtop">
+      <button class="b-nav" type="button"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M15.4 8.6 13.3 13.3 8.6 15.4 10.7 10.7Z" fill="currentColor"/></svg>导航</button>
+      <p class="b-floor"><b>1F</b><span>大堂<em>LOBBY</em></span></p>
+    </div>
+
+    <div class="b-mission js-go" data-to="list">
+      <div class="b-mission__tab"><b>01</b><span>/04</span></div>
+      <div class="b-mission__main">
+        <p class="b-mission__t">到前台刷工牌打卡</p>
+        <p class="b-mission__go">前往 大堂 <em><i></i><i></i><i></i></em></p>
+      </div>
+      <span class="b-mission__more"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+    </div>
+
+    <div class="b-say only-hud">
+      <p class="b-say__who">J.A.R.V.I.S.</p>
+      <p class="b-say__t">欢迎入职。点上面的任务可以直接带路，先去前台打个卡。</p>
+    </div>
+
+    <div class="b-list only-list">
+      <ol>
+        <li class="is-cur js-go" data-to="choice"><b>01</b><div><p>到前台刷工牌打卡</p><span>1F 大堂 · 前往</span></div><em><i></i><i></i><i></i></em></li>
+        <li><b>02</b><div><p>去全息简报台听今日简报</p><span>1F 大堂</span></div></li>
+        <li><b>03</b><div><p>去战甲工坊给战甲做诊断</p><span>B1 战甲工坊</span></div></li>
+        <li><b>04</b><div><p>举锤挑战</p><span>顶层 休息区</span></div></li>
+      </ol>
+      <button class="b-off" type="button">下班打卡<em>OFF DUTY</em></button>
+    </div>
+
+    <div class="b-mk" style="left:42px;top:427px"><i></i><p>前台 · 刷工牌打卡</p></div>
+    <div class="b-mk" style="left:195px;top:442px"><i></i><p>全息简报台</p></div>
+    <div class="b-mk b-mk--egg" style="left:195px;top:316px"><i></i></div>
+
+    <p class="b-tip only-hud">拖动画面转视角 · 摇杆走动</p>
+    <div class="b-stick"><i></i></div>
+  </section>
+
+  <section class="scr dB s-choice s-result">
+    <div class="b-sheet">
+      <div class="b-sheet__head"><p><b>前台打卡</b><em>CHECK-IN</em></p><i></i></div>
+      <div class="b-sheet__body">
+        <p class="b-say__who">J.A.R.V.I.S.</p>
+        <div class="only-choice">
+          <p class="b-q">早上好。打卡有三种方式，你选哪种？</p>
+          <div class="b-opts">
+            <button class="b-opt js-go" data-to="result" type="button"><b>A</b><span>提前十分钟到，在门口等前台开门</span></button>
+            <button class="b-opt js-go" data-to="result" type="button"><b>B</b><span>准点刷工牌，一秒不差</span></button>
+            <button class="b-opt js-go" data-to="result" type="button"><b>C</b><span>踩着点冲进来，工牌差点没刷上</span></button>
+          </div>
+          <p class="b-foot2">每个选择都会计入今日属性，并影响工牌结局</p>
+        </div>
+        <div class="only-result">
+          <p class="b-q">提前到岗。前台说你比她来得还早。</p>
+          <div class="b-res">
+            <p class="b-stamp"><b>已打卡</b><span>08:59 · CLOCKED IN</span></p>
+            <ul class="b-gain">
+              <li><span>战术</span><b>+2</b></li>
+              <li><span>胆识</span><b>+1</b></li>
+            </ul>
+          </div>
+          <button class="b-cta b-cta--s js-go" data-to="hud" type="button"><span>继续</span><em><i></i><i></i><i></i></em></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================================================================== -->
+  <!-- 方案 C · 电影片头：遮幅、地点字幕、字幕式对白，界面尽量「不存在」             -->
+  <!-- ====================================================================== -->
+  <section class="scr dC s-title">
+    <div class="c-bar c-bar--t"><span>A FAN-MADE INTERACTIVE EXPERIENCE</span></div>
+    <div class="c-bar c-bar--b"></div>
+    <div class="c-scrim"></div>
+    <div class="c-grain"></div>
+
+    <div class="c-title">
+      <i class="c-flare"></i>
+      <h1 class="c-title__zh">复仇者大厦</h1>
+      <i class="c-title__rule"></i>
+      <p class="c-title__en">AVENGERS TOWER</p>
+      <p class="c-title__sub">今日上班</p>
+    </div>
+
+    <div class="c-loc">
+      <p>纽约 · 曼哈顿中城</p>
+      <p>上午 8:59　入职第一天</p>
+    </div>
+
+    <div class="c-foot">
+      <label class="c-field">
+        <span class="c-field__k">见习特工</span>
+        <input class="c-field__in js-name" type="text" maxlength="8" placeholder="新同事" autocomplete="off">
+      </label>
+      <button class="c-cta js-go" data-to="hud" type="button"><span>打卡上班</span></button>
+      <p class="c-hint">拖动旋转视角 · 双指缩放</p>
+    </div>
+  </section>
+
+  <section class="scr dC s-hud s-list">
+    <div class="c-scrim c-scrim--hud"></div>
+    <div class="c-grain"></div>
+    <div class="c-mission js-go" data-to="list">
+      <p class="c-mission__k">01 <i></i> 04</p>
+      <p class="c-mission__t">到前台刷工牌打卡</p>
+      <p class="c-mission__go">轻触前往 ›</p>
+    </div>
+    <div class="c-floor"><b>1F</b><span>大堂</span></div>
+    <button class="c-nav" type="button">导航</button>
+
+    <div class="c-sub only-hud">
+      <p class="c-sub__who">J.A.R.V.I.S.</p>
+      <p class="c-sub__t">欢迎入职。点左上角的任务可以直接带路，<br>先去前台打个卡。</p>
+    </div>
+
+    <div class="c-list only-list">
+      <p class="c-list__h">今 日 待 办</p>
+      <ol>
+        <li class="is-cur js-go" data-to="choice"><b>01</b><p>到前台刷工牌打卡</p><span>1F 大堂 · 前往 ›</span></li>
+        <li><b>02</b><p>去全息简报台听今日简报</p><span>1F 大堂</span></li>
+        <li><b>03</b><p>去战甲工坊给战甲做诊断</p><span>B1 战甲工坊</span></li>
+        <li><b>04</b><p>举锤挑战</p><span>顶层 休息区</span></li>
+      </ol>
+      <button class="c-off" type="button">下班打卡</button>
+    </div>
+
+    <div class="c-mk c-mk--l" style="left:42px;top:427px"><i></i><p>前台 · 刷工牌打卡</p></div>
+    <div class="c-mk" style="left:195px;top:442px"><i></i><p>全息简报台</p></div>
+    <div class="c-mk c-mk--egg" style="left:195px;top:316px"><i></i></div>
+
+    <div class="c-stick"><i></i></div>
+  </section>
+
+  <section class="scr dC s-choice s-result">
+    <div class="c-scrim c-scrim--sheet"></div>
+    <div class="c-grain"></div>
+    <div class="c-sheet">
+      <p class="c-sub__who">J.A.R.V.I.S.　<em>前台打卡</em></p>
+      <div class="only-choice">
+        <p class="c-q">早上好。打卡有三种方式，你选哪种？</p>
+        <div class="c-opts">
+          <button class="c-opt js-go" data-to="result" type="button"><b>A</b><span>提前十分钟到，在门口等前台开门</span></button>
+          <button class="c-opt js-go" data-to="result" type="button"><b>B</b><span>准点刷工牌，一秒不差</span></button>
+          <button class="c-opt js-go" data-to="result" type="button"><b>C</b><span>踩着点冲进来，工牌差点没刷上</span></button>
+        </div>
+      </div>
+      <div class="only-result">
+        <p class="c-q">提前到岗。前台说你比她来得还早。</p>
+        <p class="c-gain">战术 <b>+2</b><i></i>胆识 <b>+1</b></p>
+        <button class="c-cta c-cta--s js-go" data-to="hud" type="button"><span>继续</span></button>
+      </div>
+    </div>
+    <div class="c-loc c-loc--res only-result">
+      <p>复仇者大厦 · 1F 前台</p>
+      <p>上午 8:59　打卡成功</p>
+    </div>
+  </section>
+</div>
+</main>
+<script src="./demo.js"></script>
+</body>
+</html>

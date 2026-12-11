@@ -1,14 +1,16 @@
 // 无头 Chrome 出图与冒烟测试：node tools/shot.mjs [title|areas|views|flow] [筛选]
 import puppeteer from 'puppeteer-core';
+import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const scenario = process.argv[2] || 'title';
 const filter = process.argv[3] || '';
-const out = resolve('debug'); mkdirSync(out, { recursive: true });
-const url = 'file://' + resolve('dist/index.html') + '?debug=1';
+const out = resolve(process.env.OUT || 'debug'); mkdirSync(out, { recursive: true });
+// URL=<地址> 可以改测别的入口（单文件预览包、线上预览链接）
+const url = (process.env.URL || 'file://' + resolve('dist/index.html')) + '?debug=1' + (process.env.Q ? '&q=' + process.env.Q : '') + (process.env.EXTRA || '');
 const browser = await puppeteer.launch({
-  executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  executablePath: process.env.CHROME_PATH || (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/chromium'),
   headless: 'new',
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', '--no-sandbox', '--allow-file-access-from-files']
 });
@@ -84,7 +86,7 @@ if (scenario === 'flow') {
     await page.mouse.click(p.x, p.y);
     return true;
   };
-  const todo = (i) => page.evaluate((k) => document.querySelectorAll('#todo-list .todo__item')[k].click(), i);
+  const todo = (i) => page.evaluate((k) => document.querySelectorAll('#todo-list .mlist__item')[k].click(), i);
   await page.click('#start'); await wait(2600);
   await snap('02-lobby');
   // 一键前往：点第一条待办 → 自动走到前台 → 选打卡方式
@@ -94,7 +96,9 @@ if (scenario === 'flow') {
   await pickChoice(0);
   const okClock = await waitFor(() => window.__demo.state().tasks.clockin, 12000);
   console.log('clockin:', okClock, JSON.stringify(await state()));
-  await wait(600); await snap('03-after-clockin');
+  // 选完后弹层会先收起、播 0.9 秒划卡动画，再弹结果；等到「好的」出现再点
+  await waitFor(() => !document.getElementById('sheet').hidden && !!Array.from(document.querySelectorAll('#sheet button')).find((x) => x.textContent.indexOf('好的') >= 0), 8000);
+  await snap('03-after-clockin');
   await clickText('好的'); await wait(400);   // 关掉结果弹窗，否则下一步的待办点击会被忽略
   // 第二条：简报
   await todo(1);
@@ -129,6 +133,42 @@ if (scenario === 'flow') {
   await page.evaluate(() => document.getElementById('leave').click());
   await wait(2600); await snap('09-result');
   console.log('final:', JSON.stringify(await state()));
+}
+
+// 第二天：结果页 → 再上一天班 → 重新打卡并做一个选择（曾经在这里因为状态没重置干净而抛异常）
+if (scenario === 'replay') {
+  const pick = async (i) => { await page.evaluate((k) => document.querySelectorAll('#sheet .choice')[k].click(), i); };
+  const daysOnTitle = () => page.$eval('#title-status', (el) => {
+    const match = /已出勤 (\d+) 天/.exec(el.textContent);
+    return match ? Number(match[1]) : 0;
+  });
+  const startingDays = await daysOnTitle();
+  for (let day = 1; day <= 2; day++) {
+    await page.click('#start'); await wait(2800);
+    await page.evaluate(() => document.getElementById('todo-next').click());
+    const ok = await waitFor(() => !document.getElementById('sheet').hidden && document.querySelectorAll('#sheet .choice').length > 0, 40000);
+    await pick(day - 1);
+    const done = await waitFor(() => window.__demo.state().tasks.clockin, 12000);
+    console.log('day', day, 'sheet:', ok, 'clockin:', done, JSON.stringify((await state()).stats));
+    await waitFor(() => !document.getElementById('sheet').hidden && !!Array.from(document.querySelectorAll('#sheet button')).find((x) => x.textContent.indexOf('好的') >= 0), 8000);
+    await snap('replay-day' + day + '-dialog');
+    await clickText('好的'); await wait(300);
+    await page.evaluate(() => document.getElementById('todo-toggle').click()); await wait(200);
+    await snap('replay-day' + day + '-todo');
+    await page.evaluate(() => document.getElementById('leave').click()); await wait(1500);
+    await snap('replay-day' + day + '-result');
+    if (day === 1) {
+      await page.click('#again');
+      await page.waitForSelector('#title', { visible: true });
+      assert.equal(await daysOnTitle(), startingDays + 1, '再次上班前，首页显示刚完成的出勤');
+      await snap('replay-title');
+    }
+  }
+  console.log('replay final:', JSON.stringify(await state()));
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => !document.getElementById('start').disabled);
+  assert.equal(await daysOnTitle(), startingDays + 2, '重新打开后，两次出勤都已保存');
+  console.log('replay attendance passed');
 }
 
 const stats = await page.evaluate(() => { const s = document.getElementById('stats'); return s.hidden ? null : s.textContent; });

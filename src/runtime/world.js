@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { skyMaterial, facadeMaterial, groundMaterial, emissiveMaterial, logoMaterial } from './gfx.js';
 import { LOGO_W, LOGO_H } from '../shared/logo.js';
+import { GLOW_LAYER } from './post.js';
 
 function mulberry32(a) {
   return function () {
@@ -229,5 +230,8 @@ export function createWorld() {
   beacon.position.set(-9, 282.5, 0); tower.add(beacon);
   group.add(tower);
 
-  return { group: group, tower: tower, sky: sky, city: city, ground: ground };
+  // 外景全部进辉光图层：天空的太阳、幕墙亮窗、灯带都靠亮度阈值筛出来
+  group.traverse(function (o) { o.layers.enable(GLOW_LAYER); });
+
+  return { group: group, tower: tower, sky: sky, city: city, ground: ground, sign: sign };
 }

@@ -682,6 +682,39 @@ export function build() {
   boxes.push([-4.15, -3.65, 7.05, 7.95]);
   boxes.push([3.65, 4.15, 7.05, 7.95]);
 
+  // ==================== 大堂里的几件原创物件（靠标签和管家的话点题，不做角色形象和徽记） ====================
+  // 长凳上的银色手提箱
+  k.rbox('chrome', [6.25, 0.57, -7.0], [0.25, 0.075, 0.17], { bevel: 0.022 });
+  k.box('metalDark', [6.25, 0.57, -6.828], [0.255, 0.012, 0.004]);
+  for (const sx of [-0.13, 0.13]) k.box('metalDark', [6.25 + sx, 0.585, -6.824], [0.022, 0.018, 0.006]);
+  k.tube('metalDark', [[6.17, 0.57, -6.83], [6.17, 0.57, -6.79], [6.33, 0.57, -6.79], [6.33, 0.57, -6.83]], 0.008, 4);
+  // 电梯口的落地告示牌
+  const NT = { x: -11.25, z: -1.40 };
+  k.rbox('plasticWhite', [NT.x, 0.62, NT.z], [0.022, 0.40, 0.26], { bevel: 0.010 });
+  k.box('plasticRed', [NT.x + 0.024, 0.90, NT.z], [0.003, 0.055, 0.26]);
+  for (const dy of [0.70, 0.60, 0.50]) k.box('plasticBlack', [NT.x + 0.024, dy, NT.z], [0.003, 0.012, 0.19]);
+  for (const sz of [-0.2, 0.2]) k.box('metalDark', [NT.x, 0.11, NT.z + sz], [0.14, 0.11, 0.018]);
+  // 今日值班牌：入口西侧的立牌，朝南（进门就能看到）
+  const RS = { x: -1.12, z: 4.35 };
+  k.rbox('panelDark', [RS.x, 0.98, RS.z], [0.36, 0.98, 0.055], { bevel: 0.02 });
+  k.box('metalDark', [RS.x, 0.02, RS.z], [0.42, 0.02, 0.18]);
+  qXY(k, 'eCyan', RS.x, 1.90, RS.z + 0.058, 0.60, 0.014, 1);
+  screens.push({ c: [RS.x, 1.32, RS.z + 0.060], w: 0.58, h: 0.92, ry: 0, kind: 'list', title: 'DUTY ROSTER', lines: ['6 on file', '2 on site', '3 off world', '1 in vents'], color: [0.45, 0.85, 1.0] });
+  boxes.push([RS.x - 0.42, RS.x + 0.42, RS.z - 0.16, RS.z + 0.16]);
+  // 全息大厦模型：入口东侧的展示台，线框勾出这栋楼的轮廓
+  const MD = { x: 2.20, z: 5.20 };
+  k.lathe('metalDark', [MD.x, 0, MD.z], [[0, 0], [0.42, 0], [0.42, 0.05], [0.30, 0.10], [0.26, 0.78], [0.34, 0.84], [0.34, 0.88], [0, 0.88]], 14);
+  k.ring('eCyan', MD.x, 0.884, MD.z, 0.27, 0.325, 0, TAU, 20, 1);
+  const mdP = (lx, ly, lz) => [MD.x + lx, 0.96 + ly, MD.z + lz];
+  const lv = [[0.00, 0.13, 0.10], [0.36, 0.12, 0.095], [0.66, 0.10, 0.085], [0.92, 0.085, 0.07]];
+  for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    k.tube('eCyan', lv.map((l) => mdP(sx * l[1], l[0], sz * l[2])), 0.005, 3);
+  }
+  for (const l of lv) k.tube('eCyan', [mdP(-l[1], l[0], -l[2]), mdP(l[1], l[0], -l[2]), mdP(l[1], l[0], l[2]), mdP(-l[1], l[0], l[2]), mdP(-l[1], l[0], -l[2])], 0.004, 3);
+  k.tube('eCyan', [mdP(-0.02, 0.92, 0), mdP(-0.02, 1.08, 0)], 0.004, 3);
+  k.ring('eCyan', MD.x + 0.16, 0.96 + 0.66, MD.z + 0.02, 0.035, 0.075, 0, TAU, 10, 1);
+  circles.push({ x: MD.x, z: MD.z, r: 0.46 });
+
   // ==================== 交互点 ====================
   const cardReader = [cr[0], cr[1] + 0.03, cr[2]];
   const cardDir = [-Math.sin(CARD_T), Math.cos(CARD_T)];
@@ -695,10 +728,14 @@ export function build() {
   ];
 
   const eggs = [
-    { id: 'logo', pos: [0, 4.45, Z0 + 0.24], r: 2.6, label: 'A 字标志', stand: [0, -7.2] },
+    { id: 'logo', pos: [0, 4.45, Z0 + 0.24], r: 2.6, label: 'A 字标志', stand: [0, -4.9] },
     { id: 'colleagueA', pos: [4.6, 1.35, 1.2], r: 2.4, label: '全息同事', stand: [4.6, 2.5] },
     { id: 'colleagueB', pos: [-4.6, 1.35, -1.6], r: 2.4, label: '全息同事', stand: [-4.6, -0.3] },
-    { id: 'window', pos: [0, 1.3, Z1 - 0.15], r: 2.4, label: '落地窗', stand: [0, 7.4] }
+    { id: 'window', pos: [0, 1.3, Z1 - 0.15], r: 2.4, label: '落地窗', stand: [0, 7.4] },
+    { id: 'case', pos: [6.25, 0.75, -7.0], r: 2.4, label: '银色手提箱', stand: [6.25, -5.85] },
+    { id: 'notice', pos: [NT.x, 0.95, NT.z], r: 2.4, label: '电梯口的告示', stand: [NT.x + 1.25, NT.z] },
+    { id: 'roster', pos: [RS.x, 1.90, RS.z + 0.06], r: 2.4, label: '今日值班牌', stand: [RS.x, RS.z + 1.25] },
+    { id: 'model', pos: [MD.x, 1.45, MD.z], r: 2.4, label: '全息大厦模型', stand: [MD.x + 0.1, MD.z + 1.2] }
   ];
 
   const holos = [
