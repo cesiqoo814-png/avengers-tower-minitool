@@ -146,9 +146,9 @@
 03-codex/screens/replay-day2-result.png,Codex 本机测试截图，result-share 使用模拟接口,585,1266,316223,c22ace33eef9f8a3db29b3ba30fa16d5a83a41989a12cba72b39d7c233083447
 03-codex/screens/replay-day2-todo.png,Codex 本机测试截图，result-share 使用模拟接口,585,1266,532686,6a001a53b14212ada4729ea50bed1f1c9cdc4dccb7e8f2238d99c35508d3fc5c
 03-codex/screens/replay-title.png,Codex 本机测试截图，result-share 使用模拟接口,585,1266,324842,fbb325674a0a12fdfdbf717b6ec59d6a8baa05f29c1d6d84be25a5be60b009a7
-03-codex/screens/result-share.png,工牌竖屏居中，390×844 模拟截图,390,844,196443,bc52d0c7464cdedb8652f90f098c179d60c04d5cdf9cb51421c9023baa07f15b
+03-codex/screens/result-share.png,工牌和操作同屏（390×844 模拟截图）,390,844,203457,4e58d444d253485973569ea477f4340601958331364c22d8b71eb3b14d08c81e
 03-codex/screens/simulator-result.png,redapp 全屏模拟器实际画面,1240,900,247636,289b873987db52702745c0c70618bcc281d59b1ff050788aefc781215f1aaf7e
 03-codex/screens/simulator-start.png,redapp 全屏模拟器实际画面,1240,900,333026,6fe80156f809a2d83e2a9790b678b6962f4770633b98310527a49047cc3a608e
-03-codex/当前版小工具.zip,工牌页居中版，已生成手机预览,,,855648,fc30a4cc6f1305fb04ad3e9ab2ceec99cbdbe216b4f7db871b5696d768ff5366
-03-codex/当前版试玩.html,工牌页居中版，已生成手机预览,,,1952718,be9382e87e62ea0e359414440400ab2bbc49c6e9d67e7ff8d1ebdfff38fa7025
+03-codex/当前版小工具.zip,工牌和操作同屏，已生成手机预览,,,855954,11d68073f32f28b7bf4d42d47b274cd0b81b8a7a7fba92ce3cdcc61628b426cb
+03-codex/当前版试玩.html,工牌和操作同屏，已生成手机预览,,,1953876,50b1eb873fcdcd8889e52ded6948834f5d94d53195580717465e6f02856f6a77
 03-codex/screens/lobby-entry-mobile.png,居中首屏值班牌实拍（390×844 竖屏模拟）,390,844,351986,218a3d2caa9a04ca1e65ab8f46aec5fa474343660cec4a82d581e5ff5363e314

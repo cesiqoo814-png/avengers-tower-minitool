@@ -429,23 +429,39 @@ em, i, b { font-style: normal; font-weight: inherit; }
 
 /* ---------- 结果页 ---------- */
 .screen--result {
-  display: grid; grid-template-columns: 100%; grid-template-rows: minmax(max-content, 1fr) auto minmax(0, 1fr);
-  justify-items: center; align-items: start; padding: 0 22px;
+  justify-content: flex-start; padding: calc(var(--top) - 16px) 22px calc(var(--sab) + 12px);
   background: rgba(2, 6, 12, 0.96); overflow-y: auto; -webkit-overflow-scrolling: touch; pointer-events: auto;
 }
-.screen--result > .sec { align-self: end; max-width: 420px; padding-top: calc(var(--top) - 24px); margin: 0 0 14px; }
-.result__card { width: 40.5vh; max-width: 100%; }
-#card { display: block; width: 100%; max-width: 465px; height: auto; margin: 0 auto; border: 1px solid var(--line); }
-.result__footer { width: 100%; max-width: 420px; padding: 14px 0 calc(var(--sab) + 28px); }
+/* 标题和操作区先占位，工牌随剩余高度等比缩放。多出的留白平分在整组内容上下。 */
+.screen--result > .sec { flex: none; max-width: 420px; margin: auto 0 8px; }
+.result__card { display: flex; justify-content: center; align-items: center; width: 100%; height: 54vh; max-height: 560px; min-height: 0; }
+#card { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; border: 1px solid var(--line); }
+.result__footer { flex: none; width: 100%; max-width: 420px; padding-top: 8px; margin-bottom: auto; }
 #result-status:empty { margin: 0; min-height: 0; }
-.share { width: 100%; max-width: 420px; padding: 10px 0 10px 12px; border-left: 1px solid var(--c); font-size: 13px; line-height: 1.7; color: var(--dim); -webkit-user-select: text; user-select: text; }
-.result__actions { width: 100%; max-width: 420px; margin-top: 14px; }
-.result__actions .btn { margin-top: 10px; }
+.share { width: 100%; max-width: 420px; padding: 6px 0 6px 12px; border-left: 1px solid var(--c); font-size: 13px; line-height: 1.7; color: var(--dim); -webkit-user-select: text; user-select: text; }
+.result__actions { width: 100%; max-width: 420px; margin-top: 8px; }
+.result__actions .btn { margin-top: 6px; }
 .result__tools { display: flex; }
 .result__tools .btn { flex: 1; letter-spacing: .12em; }
 .result__tools .btn + .btn { margin-left: 10px; }
 .result__actions button:disabled { opacity: .55; cursor: default; }
 .result__actions .status { margin-top: 8px; }
+@media (orientation: portrait) and (max-height: 700px) {
+  .result__actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-gap: 6px; }
+  .result__actions > .cta { grid-column: 1 / 4; }
+  .result__tools { grid-column: 1 / 3; grid-row: 2; }
+  .result__actions > .btn { grid-column: 3; grid-row: 2; }
+  .result__actions .btn { margin: 0; min-height: 44px; padding: 0 2px; font-size: 12px; letter-spacing: 0; }
+  .result__tools .btn { min-width: 0; border-width: 6px; }
+  .result__tools .btn + .btn { margin-left: 6px; }
+  .result__actions .status { grid-column: 1 / 4; margin: 0; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .screen--result { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-column-gap: 16px; align-items: center; justify-items: center; }
+  .screen--result > .sec { grid-column: 1; grid-row: 1; }
+  .result__card { grid-column: 1; grid-row: 2; height: 100%; }
+  .result__footer { grid-column: 2; grid-row: 1 / 3; padding: 0; margin: 0; }
+}
 .screen--fallback { justify-content: center; background: #03070d; pointer-events: auto; }
 .screen--fallback .title__foot { margin-top: 28px; }
 
