@@ -421,10 +421,16 @@ em, i, b { font-style: normal; font-weight: inherit; }
 .ach li.is-earned .ach__name { color: #fff; font-weight: 500; }
 
 /* ---------- 结果页 ---------- */
-.screen--result { justify-content: flex-start; background: rgba(2, 6, 12, 0.96); overflow-y: auto; -webkit-overflow-scrolling: touch; pointer-events: auto; }
-.screen--result > .sec { max-width: 420px; margin-top: 0; }
-.result__card { margin: 4px 0 14px; }
-#card { display: block; height: 54vh; max-height: 620px; width: auto; max-width: 92vw; border: 1px solid var(--line); }
+.screen--result {
+  display: grid; grid-template-columns: 100%; grid-template-rows: minmax(max-content, 1fr) auto minmax(0, 1fr);
+  justify-items: center; align-items: start; padding: 0 22px;
+  background: rgba(2, 6, 12, 0.96); overflow-y: auto; -webkit-overflow-scrolling: touch; pointer-events: auto;
+}
+.screen--result > .sec { align-self: end; max-width: 420px; padding-top: calc(var(--top) - 24px); margin: 0 0 14px; }
+.result__card { width: 40.5vh; max-width: 100%; }
+#card { display: block; width: 100%; max-width: 465px; height: auto; margin: 0 auto; border: 1px solid var(--line); }
+.result__footer { width: 100%; max-width: 420px; padding: 14px 0 calc(var(--sab) + 28px); }
+#result-status:empty { margin: 0; min-height: 0; }
 .share { width: 100%; max-width: 420px; padding: 10px 0 10px 12px; border-left: 1px solid var(--c); font-size: 13px; line-height: 1.7; color: var(--dim); -webkit-user-select: text; user-select: text; }
 .result__actions { width: 100%; max-width: 420px; margin-top: 14px; }
 .result__actions .btn { margin-top: 10px; }

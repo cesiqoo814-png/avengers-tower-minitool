@@ -149,17 +149,19 @@
     <div class="result__card">
       <canvas id="card" width="1080" height="1440" aria-label="今日工牌"></canvas>
     </div>
-    <p id="share-text" class="share"></p>
-    <div class="result__actions">
-      <button id="invite" class="cta cta--s cf" type="button" disabled><span class="cta__zh">邀请朋友打卡</span><span class="cta__en">INVITE</span><i class="cta__sweep" aria-hidden="true"></i></button>
-      <div class="result__tools">
-        <button id="post" class="btn cf" type="button" disabled>用工牌发笔记</button>
-        <button id="save" class="btn cf" type="button">保存工牌</button>
+    <div class="result__footer">
+      <p id="share-text" class="share"></p>
+      <div class="result__actions">
+        <button id="invite" class="cta cta--s cf" type="button" disabled><span class="cta__zh">邀请朋友打卡</span><span class="cta__en">INVITE</span><i class="cta__sweep" aria-hidden="true"></i></button>
+        <div class="result__tools">
+          <button id="post" class="btn cf" type="button" disabled>用工牌发笔记</button>
+          <button id="save" class="btn cf" type="button">保存工牌</button>
+        </div>
+        <p id="platform-hint" class="status" hidden></p>
+        <button id="again" class="btn btn--ghost" type="button">再上一天班</button>
       </div>
-      <p id="platform-hint" class="status" hidden></p>
-      <button id="again" class="btn btn--ghost" type="button">再上一天班</button>
+      <p id="result-status" class="status" role="status"></p>
     </div>
-    <p id="result-status" class="status" role="status"></p>
   </section>
 
   <section id="fallback" class="screen screen--fallback" hidden>

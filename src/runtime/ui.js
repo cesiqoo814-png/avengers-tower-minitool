@@ -305,6 +305,7 @@ export function createUI() {
     el.share.textContent = shareText;
     el.resultStatus.textContent = '';
     setPhase('result');
+    el.result.scrollTop = 0;
   }
   function resultStatus(text) { el.resultStatus.textContent = text; }
 
